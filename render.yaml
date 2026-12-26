@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: blakeley-village
+    runtime: static
+    staticPublishPath: ./site
+    buildCommand: ""
