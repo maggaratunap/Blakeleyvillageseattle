@@ -7,18 +7,23 @@ A walkable 3D model of Blakeley Village, 4747 30th Ave NE, Seattle, as it stood 
 
 ## Controls
 
-- **Computer:** W A S D to move, mouse to look, Shift to go faster.
-- **Phone:** the stick to move, drag to look.
-- **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you.
-- **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn.
+- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds); `[` and `]` change the hour.
+- **Phone:** the stick to move, drag to look, the Settings button for the rest.
+- **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you. Tap the band on the left wrist for the menu. Tap the watch on the right wrist to change the hour, or pinch its rim and turn it.
+- **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn, X for the menu (point at it with the right controller and press the trigger), A and B to change the hour.
 
 VR needs an `https` address.
+
+## Light
+
+`site/js/clock.js` works out where the sun stands over Seattle for each hour of four days: April 13, June 21, October 20 and December 21. `tools/gi.py` (outdoors) and `tools/rooms.py` (rooms) bake the light that bounces off walls, ground and furniture for each of their 48 daylight hours, and apart from that for the sky and the lamps. The page mixes these for the hour and the weather (`mix.js`). Sun shadows are drawn once per hour and kept (`shade.js`).
 
 ## Sources
 
 - Scan: King County 2021 lidar, USGS 3DEP. Aerial photo: USDA NAIP 2017, via USGS.
 - Maps: © OpenStreetMap contributors, ODbL.
-- Surfaces and skies: Poly Haven, CC0. Cars and furniture: Mint, CC0.
+- Surfaces and clouds: Poly Haven, CC0. Cars and furniture: Mint, CC0.
+- Sounds from Freesound, both CC0: [children in a playground](https://freesound.org/s/242920/) by acollier123, [crowd chatter](https://freesound.org/s/608996/) by Psykophobia.
 - Hand and controller shapes: WebXR Input Profiles, MIT (`site/vr/LICENSE.md`).
 
 What is measured, what follows photos and what is a guess is listed on the start page.

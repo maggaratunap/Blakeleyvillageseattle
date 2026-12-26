@@ -1,0 +1,13 @@
+// Children on the playground and people talking in the community center. Both recordings are CC0, from freesound.org: 242920 by acollier123, 608996 by Psykophobia.
+import * as THREE from 'three';
+const f = new THREE.Vector3(), u = new THREE.Vector3(), p = new THREE.Vector3(), to = (a, v, t, k = .25) => a.setTargetAtTime(v, t, k);
+export class Sounds {
+  constructor() { this.on = { kids: true, chat: true }; this.src = {}; this.ctx = null; this.spots = { kids: [], chat: [] }; }
+  // Browsers only allow sound after a click or key.
+  start() { if (this.ctx) { this.ctx.resume?.(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(), out = c.createDynamicsCompressor(); out.connect(c.destination);
+    for (const [k, file, near, roll] of [['kids', 'kids', 7, 1.25], ['chat', 'chat', 3.2, 1.3]]) (async () => { try { const b = await c.decodeAudioData(await (await fetch(`sound/${file}.mp3`)).arrayBuffer()), vol = c.createGain(), cut = c.createBiquadFilter(); vol.gain.value = 0; cut.type = 'lowpass'; cut.frequency.value = 9000; this.src[k] = { vol, cut };
+      this.spots[k].forEach((at, i, l) => { const s = c.createBufferSource(), n = c.createPanner(); s.buffer = b; s.loop = true; s.loopStart = .15; s.loopEnd = b.duration - .25; n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = near; n.rolloffFactor = roll; n.positionX ? [n.positionX.value, n.positionY.value, n.positionZ.value] = at : n.setPosition(...at); s.connect(n); n.connect(cut); s.start(0, b.duration * i / l.length); }); cut.connect(vol); vol.connect(out); } catch (e) { console.warn('sound', file, e); } })(); }
+  // hour: both are quiet from 9 PM to 8 AM. room: 'hall' in the community center, 'home' in a flat or townhouse, '' outside.
+  step(camera, hour, room, playing) { const c = this.ctx; if (!c) return; const t = c.currentTime, L = c.listener, e = camera.matrixWorld.elements, day = hour >= 8 && hour < 21; p.setFromMatrixPosition(camera.matrixWorld); f.set(-e[8], -e[9], -e[10]); u.set(e[4], e[5], e[6]); if (L.positionX) { for (const [n, v] of [['position', p], ['forward', f], ['up', u]]) for (const a of 'xyz') to(L[n + a.toUpperCase()], v[a], t, .03); } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
+    const { kids, chat } = this.src; if (kids) { to(kids.vol.gain, playing && day && this.on.kids ? room ? .35 : 1 : 0, t); to(kids.cut.frequency, room ? 850 : 12000, t); } if (chat) { to(chat.vol.gain, playing && day && this.on.chat ? room === 'hall' ? .9 : room ? 0 : .55 : 0, t); to(chat.cut.frequency, room === 'hall' ? 14000 : 520, t); } }
+}

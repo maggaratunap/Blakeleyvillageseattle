@@ -7,14 +7,15 @@ import { RoomLight } from './light.js';
 export const MIRROR = 3; // layer that the bathroom mirrors draw; 1 and 2 are the eyes of a headset
 const BUILD = 46, NOW = 14, OPEN = 32, SHUT = 35, DROP = 90, FURN = 24; // metres from the building
 export class Homes {
-  constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.blocks = world.blocks; this.time = 'noon'; this.tick = 0; this.reach = 1; this.addWalls = () => { };
+  constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.blocks = world.blocks; this.night = 0; this.tick = 0; this.reach = 1; this.addWalls = () => { };
     for (const b of this.blocks) { b.boxes = b.foot.map(([a0, a1, v0, v1]) => { const [x, z] = b.p.xz((a0 + a1) / 2, (v0 + v1) / 2); return { x, z, e: [b.p.e[0], -b.p.e[1]], a: (a1 - a0) / 2, v: (v1 - v0) / 2, top: b.top }; }); b.light = new RoomLight(b.key); b.open = false; b.ready = false; }
     this.boxes = this.blocks.flatMap(b => b.boxes);
     for (const d of world.doors) { let near = 1e9; for (const b of this.blocks) { const k = this.dist(b, d.x, d.z); if (k < near) { near = k; d.block = b; } } for (const o of d.parts) d.block.shut.take(o); d.parts = null; }
     for (const b of this.blocks) { b.shut.mats = mats; model.add(b.shut.build()); } }
   dist(b, x, z) { let r = 1e9; for (const q of b.boxes) { const X = x - q.x, Z = z - q.z, a = Math.abs(X * q.e[0] + Z * q.e[1]) - q.a, v = Math.abs(-X * q.e[1] + Z * q.e[0]) - q.v; r = Math.min(r, Math.hypot(Math.max(0, a), Math.max(0, v))); } return r; }
-  setTime(k) { this.time = k; for (const b of this.blocks) if (b.lit) this.glow(b); }
-  glow(b) { const e = this.time === 'evening'; b.lit.lamp.emissiveIntensity = e ? 1.5 : 0; b.lit.lampOn.emissiveIntensity = e ? 1.5 : 1.1; b.light.load(this.time); }
+  // A new hour or weather: s from air.js.
+  setNow(id, s, season, hour) { RoomLight.now = { id, s, season, hour }; this.night = s.night > .5 ? 1 : 0; for (const b of this.blocks) if (b.lit) this.glow(b); }
+  glow(b) { b.lit.lamp.emissiveIntensity = this.night ? 1.5 : 0; b.lit.lampOn.emissiveIntensity = this.night ? 1.5 : 1.1; b.light.load(); }
   // Builds the next room set of a block; true once all are there.
   build(b) { if (!b.lit) { b.lit = b.light.mats(this.base); b.lit.pane = this.mats.pane; b.group = new THREE.Group(); b.group.visible = false; this.model.add(b.group); b.rooms = []; this.glow(b); }
     const h = b.homes[b.rooms.length]; if (!h) return true; const out = { walls: [], floors: [] }, r = h.build(out); r.world.mats = b.lit; const G = r.world.build(); if (!h.solid) { h.solid = true; this.addWalls(out.walls); }
@@ -30,6 +31,6 @@ export class Homes {
     if (this.tick % 10 === 1) { for (const q of this.boxes) q.d = Math.hypot(q.x - p.x, q.z - p.z); this.boxes.sort((a, b) => a.d - b.d); for (let i = 0; i < CUTS; i++) { const q = this.boxes[i]; cutA.value[i].set(q.x, q.z, ...q.e); cutB.value[i].set(q.a, q.v, q.top, 0); } } }
   at(x, y, z) { for (const b of this.blocks) if (b.open && this.dist(b, x, z) < .4) { const v = b.light.at(x, y, z); if (v) return v; } return 0; }
   // For tests: everything near a point, built, furnished and lit.
-  async settle(p, r = OPEN) { const l = this.blocks.filter(b => this.dist(b, p.x, p.z) < r); for (const b of l) { while (!this.build(b)); b.ready = true; b.light.load(this.time); await b.light.wait; } this.tick = 0; return l.map(b => b.key); }
+  async settle(p, r = OPEN) { const l = this.blocks.filter(b => this.dist(b, p.x, p.z) < r); for (const b of l) { while (!this.build(b)); b.ready = true; b.light.load(); await b.light.wait; } this.tick = 0; return l.map(b => b.key); }
   all(furn) { for (const b of this.blocks) { while (!this.build(b)); b.ready = true; if (furn) for (const m of b.rooms) if (!m.furn) this.furnish(b, m); } }
 }

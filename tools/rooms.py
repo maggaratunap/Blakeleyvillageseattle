@@ -1,5 +1,6 @@
 # Light for the rooms, in 16 cm cells that follow each building part: sky and sun through the windows, light bouncing between walls, floors and furniture, lamps.
-# rooms.py <part>...: reads rd/<part>.f32 / .json (roomdump.cjs); writes site/tex/r_<part>_<time>_l|d.webp and rd/<part>.out.json. rooms.py join: writes site/data/room.js.
+# Each source is kept on its own for light of strength 1 (an even sky; the lamps that burn all day; all lamps; the sun at every hour of one day per season), so the page can mix any hour and weather.
+# rooms.py <part>...: reads rd/<part>.f32 / .json (roomdump.cjs) and sun.json; writes site/tex/r_<part>_<source>_l|d.webp, r_<part>_<season>.webp and rd/<part>.out.json. rooms.py join: writes site/data/room.js.
 import numpy as np,cv2,json,math,time,sys,glob,os
 from numba import njit,prange
 from planes import ground
@@ -64,8 +65,8 @@ def lamps(B,M,al,P,day):
                         if t<.02: break
                     g=.045*P[i,3]*t/(d2+.12);B[z,y,x,0]+=g;B[z,y,x,1]+=g*.80;B[z,y,x,2]+=g*.56;l=g*.836;M[z,y,x,0]+=l*dx/d;M[z,y,x,1]+=l*dy/d;M[z,y,x,2]+=l*dz/d
 nd=64;i=np.arange(nd)+.5;ph=np.arccos(1-2*i/nd);tt=np.pi*(1+5**.5)*i;DIR=np.c_[np.sin(ph)*np.cos(tt),np.cos(ph),np.sin(ph)*np.sin(tt)].astype('f4')
-def skycol(k,q): im=cv2.resize(cv2.imread(f'site/tex/sky_{k}.jpg'),(256,130),interpolation=cv2.INTER_AREA)[...,::-1]/255.;im=lin(im);r=np.arange(130)+.5;th=r/130*1040/2048*np.pi;w=np.sin(th)*np.maximum(0,np.cos(th));return (im.mean(1)*w[:,None]).sum(0)/w.sum()*np.array(q['gain'])*q['env']
-hx=lambda s:lin(np.array([int(s[i:i+2],16) for i in(1,3,5)])/255.)
+import sunlib
+SUN=json.load(open('sun.json'));HRS=[(a,h,el,az) for a in SUN for h,el,az in SUN[a]]
 for key in sys.argv[1:]:
     def loc(P): w=np.c_[P[:,0]-o[0],-P[:,2]-o[1]];return np.c_[w@e-A0,P[:,1]-Y0,w@f-V0]
     J=json.load(open(f'rd/{key}.json'));o,e,f=(np.array(J[k]) for k in 'oef');T=np.fromfile(f'rd/{key}.f32','f4').reshape(-1,15);FT=np.array(J['foot']);AR=np.array(J['air']);A0=FT[:,0].min()-1.6;V0=FT[:,2].min()-2.6;Y0=AR[:,4].min()-.8;n8=lambda v:int(math.ceil(v/C));NX,NZ=n8(FT[:,1].max()+1.6-A0),n8(FT[:,3].max()+2.6-V0);NY=(n8(AR[:,5].max()+.9-Y0)+7)//8*8
@@ -90,15 +91,29 @@ for key in sys.argv[1:]:
         return F
     def tile(F): F=F.transpose(1,0,2,3);return np.vstack([np.hstack(list(F[r*8:r*8+8])) for r in range(NY//8)])
     b8=lambda a:(a.clip(0,1)*255).round().astype('u1')
-    out={};L1=np.zeros((NZ,NY,NX,1),'f4');L4=np.zeros((NZ,NY,NX,4),'f4');E0=np.zeros((1,1,1,3),'f4');E1=np.zeros((NZ,NY,NX,3),'f4')
-    for k in('cloudy','noon','evening'):
-        q=J['times'][k];el,az=math.radians(q['el']),math.radians(q['az']);d=(math.sin(az)*math.cos(el),math.sin(el),math.cos(az)*math.cos(el));w2=np.array([d[0],d[2]]);sd=(float(w2@e),d[1],float(w2@f)) # x east, north -> along, across
-        sweep(sd,al,E0,E0,N,K,(1.,0.,0.,0.),L1);Sk=skycol(k,q);sun=hx(q['col'])*q['i']*.85;Gd=np.array([.11,.12,.075])*(Sk*.75+sun*max(0,d[1])/np.pi*.7);LB=np.zeros((NZ,NY,NX,3),'f4');LM=np.zeros_like(LB);lamps(LB,LM,wall,P,k!='evening');Ep=np.zeros_like(LB);Em=np.zeros_like(LB);dim=.35 if k=='evening' else 1.
+    out={};L1=np.zeros((NZ,NY,NX,1),'f4');L4=np.zeros((NZ,NY,NX,4),'f4');E0=np.zeros((1,1,1,3),'f4');one=np.ones(3);none=np.zeros(3)
+    for k in('sky','day','eve'):
+        Sk=one*(k=='sky');Gd=np.array([.11,.12,.075])*Sk*.75;LB=np.zeros((NZ,NY,NX,3),'f4');LM=np.zeros_like(LB);Ep=np.zeros_like(LB);Em=np.zeros_like(LB)
+        if k!='sky': lamps(LB,LM,wall,P,k=='day')
         for it in range(6):
             B=np.zeros_like(LB);M=np.zeros_like(LB)
-            for w in DIR: up=float(np.clip(.3+w[1]*1.5,0,1));c=(Sk*up if w[1]>0 else Gd+Sk*.10*max(0,1+w[1]*4))*dim;sweep(tuple(map(float,w)),al,Ep,Em,N,K,(0.,*map(float,c)),L4);add(B,M,L4,w)
+            for w in DIR: up=float(np.clip(.3+w[1]*1.5,0,1));c=Sk*up if w[1]>0 else Gd+Sk*.10*max(0,1+w[1]*4);sweep(tuple(map(float,w)),al,Ep,Em,N,K,(0.,*map(float,c)),L4);add(B,M,L4,w)
             B=B/nd+LB;M=M/nd+LM
-            if it<5: surf(B,M,L1,N,al,np.array(sd,'f4'),sun*(1. if k!='evening' else .7),Ep,Em)
-        l=B@np.array([.3,.6,.1],'f4');R=M/np.maximum(l,1e-6)[...,None];B=fill(B);R=fill(R);s=float(np.quantile(B[inn],.992));out[k]=round(s,4)
-        cv2.imwrite(f'site/tex/r_{key}_{k}_l.webp',tile(b8(np.sqrt(B/np.maximum(B.max(3,keepdims=True),s))))[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,101]);cv2.imwrite(f'site/tex/r_{key}_{k}_d.webp',tile(b8(R*.5+.502))[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,96]);lap(f'{k} top {s:.2f} median {np.median(l[inn]):.4f}')
+            if it<5: surf(B,M,L1,N,al,np.array((0,1,0),'f4'),none,Ep,Em)
+        l=B@np.array([.3,.6,.1],'f4');R=M/np.maximum(l,1e-6)[...,None];B=np.maximum(fill(B),0);R=fill(R);s=max(1e-4,float(np.quantile(B[inn],.992)));out[k]=round(s,5)
+        cv2.imwrite(f'site/tex/r_{key}_{k}_l.webp',tile(b8(np.sqrt(B/np.maximum(B.max(3,keepdims=True),s))))[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,95]);cv2.imwrite(f'site/tex/r_{key}_{k}_d.webp',tile(b8(R*.5+.502))[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,90]);lap(f'{k} top {s:.3f} median {np.median(l[inn]):.4f}')
+    # the sun: patches it paints on floors and walls, and the glow they give the room
+    n=len(HRS);S_=np.zeros((2,NZ,NY,NX,n),'f4');E1=np.zeros_like(S_);B=np.zeros((NZ,NY,NX,n),'f4');L=np.zeros_like(B);Kg=(K@np.array([.3,.6,.1])).astype('f4');Gs=np.zeros(n,'f4')
+    for i,(a,h,el,az) in enumerate(HRS):
+        el,az=math.radians(el),math.radians(az);d=(math.sin(az)*math.cos(el),math.sin(el),math.cos(az)*math.cos(el));w2=np.array([d[0],d[2]]);sd=(float(w2@e),d[1],float(w2@f));Gs[i]=.11*max(0,d[1])/np.pi*.7;sweep(sd,al,E0,E0,N,K,(1.,0.,0.,0.),L1);sunlib.direct(S_,L1,N,al,np.array(sd,'f4'),i,False)
+    for it in range(4):
+        sunlib.surf(S_,B,N,al,E1);B[:]=0
+        for w in DIR: sunlib.sweep(tuple(map(float,w)),al,E1[0],E1[1],N,Kg,Gs*(w[1]<0),L);sunlib.add(B,L,1./nd)
+    out['sun']={};i=0
+    for a in SUN: # half as many layers in height; the hours lie in a sheet four across
+        T_=[];ks=[]
+        for h,_,_ in SUN[a]: F=np.maximum(fill(B[...,i:i+1])[...,0],0);F=(F[:,::2]+F[:,1::2])/2;q=max(1e-5,float(np.quantile(F[inn[:,::2]],.997)));ks.append(round(q,6));t=b8(np.sqrt(F/q)).transpose(1,0,2);T_.append(np.vstack([np.hstack(list(t[r*4:r*4+4])) for r in range(NY//8)]));i+=1
+        while len(T_)%4: T_.append(T_[0]*0)
+        out['sun'][a]=ks;cv2.imwrite(f'site/tex/r_{key}_{a}.webp',cv2.merge([np.vstack([np.hstack(T_[r:r+4]) for r in range(0,len(T_),4)])]*3),[cv2.IMWRITE_WEBP_QUALITY,72])
+    lap('sun');del S_,E1,B,L
     O=o+e*A0+f*V0;json.dump(dict(o=[round(float(O[0]),4),round(float(Y0),4),round(float(-O[1]),4)],e=[float(e[0]),float(-e[1])],f=[float(f[0]),float(-f[1])],n=[NX,NY,NZ],c=C,t=out),open(f'rd/{key}.out.json','w'))

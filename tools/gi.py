@@ -1,5 +1,6 @@
-# Light bake: how much sky every half-metre cell of air can see and from where, and the light that bounces off walls, paving and grass at each time of day.
-# Reads gi.f32 / gi.json (gidump.cjs), scene.json, the ground plan and the sky photos; writes site/tex/gi_*.webp and site/data/gi.js.
+# Light bake: how much sky every half-metre cell of air can see and from where, and the light that bounces off walls, paving and grass: from the sky, from the lamps, and from the sun at every hour of one day per season.
+# Each part is kept for light of strength 1, so the page can mix any weather out of them. Reads gi.f32 / gi.json (gidump.cjs), sun.json (suns.mjs), scene.json and the ground plan; writes site/tex/gi_*.webp and site/data/gi.js.
+import sunlib
 import numpy as np,cv2,json,math,time
 from numba import njit,prange
 from planes import ground
@@ -104,9 +105,7 @@ def surf(V,B,L,N,al,sd,sun,S,Ep,Em): # irradiance on both sides of every surface
                         e=sun[ch]*q/np.pi+S[ch]*o+B[c,b,a,ch]
                         if s==0: Ep[z,y,x,ch]=e
                         else: Em[z,y,x,ch]=e
-def skycol(k,o):
-    im=cv2.resize(cv2.imread(f'site/tex/sky_{k}.jpg'),(256,130),interpolation=cv2.INTER_AREA)[...,::-1]/255.;im=lin(im);r=np.arange(130)+.5;th=r/130*1040/2048*np.pi;w=np.sin(th)*np.maximum(0,np.cos(th));return (im.mean(1)*w[:,None]).sum(0)/w.sum()*np.array(o['gain'])*o['env']
-hx=lambda s:lin(np.array([int(s[i:i+2],16) for i in(1,3,5)])/255.);out={}
+out={}
 def atlas(n,im,q): cv2.imwrite(f'site/tex/{n}.webp',im[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,q])
 def tile(F): F=F.transpose(1,0,2,3);return np.vstack([np.hstack(list(F[r*8:r*8+8])) for r in range(6)])
 b8=lambda a:(a.clip(0,1)*255).round().astype('u1');atlas('gi_dir',tile(b8(VF[...,1:]*1.6+.5)),92);v0=tile(b8(VF[...,:1]));atlas('gi_sky',np.repeat(v0,3,2),92)
@@ -125,16 +124,25 @@ def lamp(B,al,P,op):
                         if t<.02: break
                     g=.16*t/(d2+.35)*max(0.,1-d2/90)
                     B[z,y,x,0]+=g;B[z,y,x,1]+=g*.60;B[z,y,x,2]+=g*.27
-G0=np.zeros((NZ,NY,NX,3),'f4');L4=np.zeros((NZ,NY,NX,4),'f4')
-for k in('cloudy','noon','evening'):
-    o=J['times'][k];e,a=math.radians(o['el']),math.radians(o['az']);sd=(math.sin(a)*math.cos(e),math.sin(e),-math.cos(a)*math.cos(e));sweep(sd,al,E0,E0,N,K,(1.,0.,0.,0.),L1);Sk=skycol(k,o);sun=hx(o['col'])*o['i'];B=np.zeros((NZ,NY,NX,3),'f4');Ep=np.zeros_like(B);Em=np.zeros_like(B)
+def gray(n,F,q): t=F.transpose(1,0,2);cv2.imwrite(f'site/tex/{n}.webp',cv2.merge([np.vstack([np.hstack(list(t[r*8:r*8+8])) for r in range(6)])]*3),[cv2.IMWRITE_WEBP_QUALITY,q])
+# light of an even white sky, bounced
+L4=np.zeros((NZ,NY,NX,4),'f4');B=np.zeros((NZ,NY,NX,3),'f4');Ep=np.zeros_like(B);Em=np.zeros_like(B);one=np.ones(3)
+for it in range(2):
+    surf(VF,B,L1*0,N,al,(0.,1.,0.),one*0,one,Ep,Em);B2=np.zeros_like(B);D=DIR if it else DIR[::2]
+    for w in D: sweep(tuple(map(float,w)),al,Ep,Em,N,K,(0.,*(np.array([.12,.13,.08])*(w[1]<0)).tolist()),L4);B2+=L4[...,1:]
+    B=fill(B2/len(D))
+q=float(np.quantile(B[op],.9995));out['sky']=round(q,4);atlas('gi_b',tile(b8(np.sqrt(np.maximum(B,0)/q))),88);lap(f'sky bounce {q:.3f}')
+# lamps: a warm glow where the lamp can be seen; the colour is always the same, so one channel is enough
+G0=np.zeros((NZ,NY,NX,3),'f4');L_=np.array(J['lamps'],'f4');L_=L_[(L_[:,0]>X0+10)&(L_[:,0]<X0+NX*C-10)&(L_[:,2]>Z0+10)&(L_[:,2]<Z0+NZ*C-10)];lamp(G0,wall,L_,op);F=fill(G0)[...,0];q=float(np.quantile(F[op],.9995));out['lamp']=round(q,4);gray('gi_l',b8(np.sqrt(np.maximum(F,0)/q)),88);lap('lamps');del L4,Ep,Em,B2,G0
+# the sun, hour by hour, a dozen hours at a time
+SUN=json.load(open('sun.json'));H=[(s,h,el,az) for s in SUN for h,el,az in SUN[s]];Kg=(K@np.array([.3,.6,.1],'f4')).astype('f4');out['sun']={s:{} for s in SUN}
+for p in range(0,len(H),12):
+    P=H[p:p+12];n=len(P);S_=np.zeros((2,NZ,NY,NX,n),'f4');E=np.zeros_like(S_);B=np.zeros((NZ,NY,NX,n),'f4');L=np.zeros_like(B)
+    for i,(s,h,el,az) in enumerate(P): e,a=math.radians(el),math.radians(az);sd=(math.sin(a)*math.cos(e),math.sin(e),-math.cos(a)*math.cos(e));sweep(sd,al,E0,E0,N,K,(1.,0.,0.,0.),L1);sunlib.direct(S_,L1,N,al,np.array(sd,'f4'),i,True)
     for it in range(2):
-        surf(VF,B,L1,N,al,sd,sun,Sk,Ep,Em);B2=np.zeros_like(B);D=DIR if it else DIR[::2]
-        for w in D:
-            sweep(tuple(map(float,w)),al,Ep,Em,N,K,(0.,*(np.array([.12,.13,.08])*Sk*(w[1]<0)).tolist()),L4);B2+=L4[...,1:]
-        B=fill(B2/len(D))
-    if 1: # lamps: warm glow where the lamp can be seen; the stair and porch lamps burn by day too, as in the street photos
-        L_=np.array(J['lamps'],'f4');L_=L_[(L_[:,0]>X0+10)&(L_[:,0]<X0+NX*C-10)&(L_[:,2]>Z0+10)&(L_[:,2]<Z0+NZ*C-10)];(k=='cloudy') and lamp(G0,wall,L_,op);B=B+fill(G0)*(1. if k=='evening' else .38)
-    q=float(np.quantile(B[op],.9995));out[k]={'k':round(q,4),'s':[round(float(v),4) for v in Sk]};atlas('gi_'+k,tile(b8(np.sqrt(B/q))),88);lap(f'{k} sky {Sk.round(2)} bounce max {q:.2f} mean {B[op].mean(0).round(3)}')
-    if k=='noon': cv2.imwrite('ref/gi.png',np.vstack([(np.sqrt(B[:,14]/q)[...,::-1]*255).clip(0,255),np.repeat(VF[:,12,:,:1]*255,3,2)]))
-open('site/data/gi.js','w').write('// Written by gi.py: grid of the light bake and its scale for each time of day.\nexport const GI='+json.dumps({'o':[X0,Y0,Z0],'c':C,'n':[NX,NY,NZ],'t':out})+';\n')
+        sunlib.surf(S_,B,N,al,E);B[:]=0;D=DIR if it else DIR[::2]
+        for w in D: sunlib.sweep(tuple(map(float,w)),al,E[0],E[1],N,Kg,(0.,)*n,L);sunlib.add(B,L,1./len(D))
+        if it==0: B=fill(B)
+    for i,(s,h,el,az) in enumerate(P): F=fill(B[...,i:i+1])[...,0];q=max(1e-4,float(np.quantile(F[op],.9995)));out['sun'][s][h]=round(q,5);gray(f'gi_{s}_{h}',b8(np.sqrt(np.maximum(F,0)/q)),80)
+    lap(f'sun {P[0][:2]} to {P[-1][:2]}')
+open('site/data/gi.js','w').write('// Written by gi.py: grid of the light bake and the scale of each of its pictures.\nexport const GI='+json.dumps({'o':[X0,Y0,Z0],'c':C,'n':[NX,NY,NZ],**out},separators=(',',':'))+';\n')
