@@ -7,6 +7,9 @@ export const WXHEAD = 'uniform float wet, snow, wxT; uniform sampler2D topT; uni
 // Wet surfaces turn darker and shinier, paving gets puddles, snow lies on whatever faces up in the open.
 export const WXBODY = `if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, gX=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz), nX=normalize((vec4(normal,0.)*viewMatrix).xyz); vec2 tq=(pX.xz-topO.xy)*topO.zw; float inside=step(0.,min(min(tq.x,tq.y),1.-max(tq.x,tq.y)));
   float off=(wn(pX.xz*7.)-.5)*.3, open=mix(1.,smoothstep(.5,.2,texture2D(topT,tq+off*topO.zw).r-pX.y),inside);
+  #ifdef CAR
+  open*=1.-vSurf.w;
+  #endif
   if(wet>0.){ float w=wet*open, up=smoothstep(.15,.85,gX.y); diffuseColor.rgb*=1.-w*mix(.18,.52,up); roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.55),w*up);
     #ifdef PAVE
     { float pd=smoothstep(.60,.70,wn(pX.xz*.33+7.)*.65+wn(pX.xz*1.4)*.35)*PAVE*w; roughnessFactor=mix(roughnessFactor,.04,pd); diffuseColor.rgb*=1.-.35*pd; vec2 c=floor(pX.xz*3.2), f=fract(pX.xz*3.2)-.5; float ph=fract(wxT*1.4+wh(c)), rr=length(f), ring=sin((rr-ph*.45)*70.)*smoothstep(.06,.0,abs(rr-ph*.45))*(1.-ph); vec3 fl=(viewMatrix*vec4(normalize(vec3(f.x/max(rr,.01)*ring*.25,1.,f.y/max(rr,.01)*ring*.25)),0.)).xyz; normal=normalize(mix(normal,fl,pd)); }
@@ -16,7 +19,11 @@ export const WXBODY = `if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosit
     #ifdef PAVE
     keep=mix(1.,smoothstep(.30,.62,wn(pX.xz*.55)*.6+wn(pX.xz*2.6)*.4+.12),TRAFFIC);
     #endif
-    float s=snow*open*keep*smoothstep(.34,.62,mix(gX.y,nX.y,.35)+(wn(pX.xz*5.+pX.y*3.)-.5)*.22); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.93+.1*wn(pX.xz*1.7)),s); roughnessFactor=mix(roughnessFactor,.85,s); metalnessFactor*=1.-s; normal=normalize(mix(normal,nonPerturbedNormal,s*.7)); }
+    float s=snow*open*keep*smoothstep(.34,.62,mix(gX.y,nX.y,.35)+(wn(pX.xz*5.+pX.y*3.)-.5)*.22); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.93+.1*wn(pX.xz*1.7)),s); roughnessFactor=mix(roughnessFactor,.85,s); metalnessFactor*=1.-s;
+    #ifdef CAR
+    bare=1.-s;
+    #endif
+    normal=normalize(mix(normal,nonPerturbedNormal,s*.7)); }
 }
 #include <lights_physical_fragment>`;
 const HGT = `uniform sampler2D topT; uniform vec4 topO; float roof(vec2 p){ vec2 q=(p-topO.xy)*topO.zw; return min(min(q.x,q.y),1.-max(q.x,q.y))<0.?-50.:textureLod(topT,q,0.).r; }\n`, OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';

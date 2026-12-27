@@ -1,14 +1,32 @@
-// Downloaded CC0 car models (Mint), placed as instances. They face +z.
+// Parked cars. Shapes: OpenX Assets by Dogan Ulus (github.com/vevalabs/openx-assets), after models by Daniel Zhabotinsky, Armored Wave, razor24 and wintrez, all CC BY 4.0.
+// They were made lighter, lost what nobody can see, and got plain American plates. No pictures: every corner knows what it is made of (LOOK). They face +z.
 import * as THREE from 'three';
-import { image } from './kit.js';
-import { P as cars } from './props_cars.js';
-export const CARS = cars, SHAPE = {}, raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
-export function propShape(name) {
-  return SHAPE[name] ||= cars[name].map(part => {
-    const g = new THREE.BufferGeometry(), u16 = new Uint16Array(raw(part.p)), n = u16.length / 3, p = new Float32Array(n * 3), q = raw(part.i);
-    for (let i = 0; i < p.length; i++) p[i] = part.lo[i % 3] + u16[i] / 65535 * part.sz[i % 3];
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(raw(part.q)), v => v / 127), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(raw(part.u)), 2));
-    g.setIndex(new THREE.BufferAttribute(n >= 65536 ? new Uint32Array(q) : new Uint16Array(q), 1)); const t = image(`p_${part.t}_r.webp`, false);
-    return { geo: g, mat: new THREE.MeshPhysicalMaterial({ map: image(`p_${part.t}_c.webp`), normalMap: part.n ? image(`p_${part.t}_n.webp`, false) : null, roughnessMap: part.r ? t : null, metalnessMap: part.r ? t : null, metalness: .6, roughness: 1, clearcoat: .6, clearcoatRoughness: .12 }) };
-  });
-}
+import { MAT, P } from './props_cars.js';
+import { LITE } from './lite.js';
+// colour (linear), roughness, metalness, painted, how much a see-through part covers
+const BLACK = [.016, .017, .018], LOOK = {
+  Body: [[1, 1, 1], .42, .12, 1], Body_Alt: [[.02, .02, .022], .4, 0, 1], Black_Plastic: [BLACK, .55, 0], Black_Matte: [[.011, .011, .012], .85, 0], Grey_Plastic: [[.075, .078, .08], .62, 0], White_Plastic: [[.6, .6, .58], .45, 0],
+  Chrome: [[.72, .73, .74], .1, 1], Chrome_Satin: [[.46, .47, .48], .3, 1], Metal: [[.6, .61, .62], .22, 1], Metal_Dark: [[.2, .2, .21], .35, 1], Steel: [[.26, .26, .26], .5, 1], Steel_Wheel: [[.5, .51, .52], .33, .9], Rim: [[.45, .46, .47], .3, .9], Brake_Disc: [[.3, .29, .28], .45, 1], Brake_Caliper: [[.05, .05, .05], .6, .3],
+  Tire: [[.02, .02, .021], .88, 0], Mirror_Glass: [[.7, .72, .74], .04, 1], License_Plate_White: [[.72, .75, .76], .45, 0], Wood: [[.06, .02, .008], .4, 0], Headliner: [[.25, .24, .22], .95, 0], Seat_Fabric: [[.05, .05, .053], .95, 0], Leather_Black: [[.03, .029, .028], .6, 0], Interior: [[.024, .024, .025], .8, 0], Interior_Panel: [[.045, .044, .043], .75, 0],
+  Lamp_Red: [[.42, .008, .01], .12, 0], Lamp_White: [[.75, .75, .72], .12, .2], Lamp_Amber: [[.62, .17, .01], .15, 0], Lamp_Amber_Smoked: [[.1, .03, .01], .12, 0], Reflector: [[.35, .36, .37], .25, .8], Reflector_Red: [[.3, .006, .01], .16, 0], Taillight_Housing: [[.2, .006, .01], .2, 0], Headlight_Housing: [[.42, .43, .45], .2, .9],
+  Body_Glass: [[.006, .0085, .008], .03, 0, 0, .42], Lens_Clear: [[.5, .52, .54], .03, 0, 0, .1], Lens_Red: [[.3, .004, .008], .05, 0, 0, .72], Lens_Amber: [[.6, .15, .01], .05, 0, 0, .7], Lens_Smoked: [[.01, .01, .01], .04, 0, 0, .6] };
+// What Seattle drives: mostly white, black, grey and silver, some blue and red, a little green and beige.
+export const PAINT = ['#e6e8e7', '#0b0c0e', '#4a4f53', '#a4a9ad', '#1d3553', '#dfe1df', '#101113', '#6d1316', '#8f959a', '#33393d', '#2c4a6b', '#e9eaea', '#2f4236', '#a59d8a', '#16181b', '#7f868b'];
+const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, sums = (a, k = 1) => { for (let i = k; i < a.length; i++) a[i] += a[i - k]; return a; }, SHAPE = {}, by = v => Math.round(Math.min(1, v) * 255);
+let mats = null;
+function materials() { if (mats) return mats;
+  const own = (m, glass) => { m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec4 surf; varying vec4 vSurf;\nvoid main() { vSurf=surf;').replace('#include <color_vertex>', 'vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb*=mix(vec3(1.),instanceColor,step(.99,min(color.r,surf.z)));\n#endif');
+    s.fragmentShader = 'varying vec4 vSurf; float bare=1.;\n#define CAR\n' + s.fragmentShader.replace('#include <lights_fragment_begin>', '#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=vSurf.z*bare;\n#endif\n#include <lights_fragment_begin>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;');
+    // what a pane mirrors stays as bright as on a solid one
+    if (glass) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{ float sp=min(1.,max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b))), a=diffuseColor.a, b=1.-(1.-a)*(1.-sp); outgoingLight=(totalSpecular+(outgoingLight-totalSpecular)*a)/max(b,.01); diffuseColor.a=b; }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'car' + glass; return m; };
+  // `roughness` here only says that it mirrors; the corners carry the real one. A headset gets one shiny layer instead of paint under lacquer.
+  return mats = [own(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .1, clearcoat: LITE ? 0 : 1, clearcoatRoughness: .035, ...LITE && { ior: 1.8 } }), 0), own(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .1, transparent: true, depthWrite: false, ...LITE && { ior: 1.7 } }), 1)]; }
+// Parts of one car: the solid one with its far versions, whose windows are dark panes, and the glass, which is only there up close.
+export function carShape(name) { return SHAPE[name] ||= (() => { const c = P[name], u = sums(new Uint16Array(raw(c.p)), 3), n = u.length / 3, N = n + 8, p = new Float32Array(N * 3), id = new Uint8Array(raw(c.m)), q = new Int8Array(raw(c.n)), nn = new Int8Array(N * 4), col = new Uint16Array(N * 4), surf = new Uint8Array(N * 4);
+  for (let i = 0; i < n; i++) { const inside = id[i] > 127, k = MAT[id[i] & 127], [rgb, ro, me, paint = 0, a = 1] = LOOK[k]; for (let j = 0; j < 3; j++) { p[i * 3 + j] = c.lo[j] + u[i * 3 + j] / 65535 * c.sz[j]; nn[i * 4 + j] = q[i * 3 + j]; col[i * 4 + j] = Math.round(rgb[j] * 65535); } col[i * 4 + 3] = a * 65535; surf[i * 4] = by(LITE && paint ? .13 : ro); surf[i * 4 + 1] = by(me); surf[i * 4 + 2] = paint * 255; surf[i * 4 + 3] = inside ? 255 : 0; }
+  // the dark ground under the car, fading out at its edge
+  for (let i = 0; i < 8; i++) { const v = n + i, far = i > 3, a = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i % 4]; p.set([a[0] * (far ? 1.12 : .62), .025, a[1] * (c.sz[2] / 2 + (far ? .16 : -.42))], v * 3); nn[v * 4 + 1] = 127; col[v * 4 + 3] = far ? 0 : 42000; surf.set([255, 0, 0, 255], v * 4); }
+  const under = [0, 2, 1, 0, 3, 2]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; under.push(i, j, i + 4, j, j + 4, i + 4); }
+  const at = { position: new THREE.BufferAttribute(p, 3), normal: new THREE.BufferAttribute(nn, 4, true), color: new THREE.BufferAttribute(col, 4, true), surf: new THREE.BufferAttribute(surf, 4, true) }, geo = (s, more = []) => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(new THREE.BufferAttribute(Uint16Array.from([...more, ...sums(new Uint16Array(raw(s)))]), 1)); return g; };
+  const near = c.l[LITE ? 1 : 0], solid = geo(near[0]), glass = geo(near[1], under.map(i => i + n)), [mat, pane] = materials(); solid.userData.low = [{ geo: geo(c.l[2][0]), from: 37, to: 74 }, { geo: geo(c.l[3][0]), from: 74, to: 1e9 }]; glass.userData.end = 37; return [{ geo: solid, mat }, { geo: glass, mat: pane }]; })(); }

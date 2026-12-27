@@ -24,7 +24,8 @@ VR needs an `https` address.
 
 - Scan: King County 2021 lidar, USGS 3DEP. Aerial photo: USDA NAIP 2017, via USGS.
 - Maps: © OpenStreetMap contributors, ODbL.
-- Surfaces and clouds: Poly Haven, CC0. Cars and furniture: Mint, CC0.
+- Surfaces and clouds: Poly Haven, CC0. Furniture: Mint, CC0.
+- Parked cars: [OpenX Assets](https://github.com/vevalabs/openx-assets) by Dogan Ulus, after models by [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky), [Armored Wave](https://sketchfab.com/armoredwave), [razor24](https://sketchfab.com/razor24) and [wintrez](https://sketchfab.com/wintrez), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: hidden parts removed, simplified, recoloured, plain plates (`tools/carsource.py`, `carseen.py`, `carpack.py`, `carlod.mjs`).
 - Sounds from Freesound, both CC0: [children in a playground](https://freesound.org/s/242920/) by acollier123, [crowd chatter](https://freesound.org/s/608996/) by Psykophobia.
 - Hand and controller shapes: WebXR Input Profiles, MIT (`site/vr/LICENSE.md`).
 
