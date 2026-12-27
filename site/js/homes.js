@@ -10,7 +10,7 @@ const BUILD = 46, NOW = 14, OPEN = 32, REAL = 8, DROP = 90, FURN = 24; // metres
 export class Homes {
   constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.blocks = world.blocks; this.night = 0; this.tick = 0; this.reach = 1; this.real = REAL; this.addWalls = () => { };
     for (const b of this.blocks) { b.boxes = b.foot.map(([a0, a1, v0, v1]) => { const [x, z] = b.p.xz((a0 + a1) / 2, (v0 + v1) / 2); return { x, z, e: [b.p.e[0], -b.p.e[1]], a: (a1 - a0) / 2, v: (v1 - v0) / 2, top: b.top }; }); b.light = new RoomLight(b.key); b.open = false; b.ready = false; }
-    this.boxes = this.blocks.flatMap(b => b.boxes); this.dry = [...this.boxes, ...world.roofed]; // where no branch may reach in
+    this.boxes = this.blocks.flatMap(b => b.boxes); this.dry = [...this.blocks.flatMap(b => { const S = b.homes[0].S, top = Math.max(b.top, S?.under ? S.up + S.hi2 + .06 : -1e3); return b.boxes.map(q => ({ ...q, top })); }), ...world.roofed]; // where no branch may reach in
     for (const d of world.doors) { let near = 1e9; for (const b of this.blocks) { const k = this.dist(b, d.x, d.z); if (k < near) { near = k; d.block = b; } } for (const o of d.parts) d.block.shut.take(o); d.parts = null; }
     for (const b of this.blocks) { b.shut.mats = mats; model.add(b.shut.build()); } }
   dist(b, x, z) { let r = 1e9; for (const q of b.boxes) { const X = x - q.x, Z = z - q.z, a = Math.abs(X * q.e[0] + Z * q.e[1]) - q.a, v = Math.abs(-X * q.e[1] + Z * q.e[0]) - q.v; r = Math.min(r, Math.hypot(Math.max(0, a), Math.max(0, v))); } return r; }

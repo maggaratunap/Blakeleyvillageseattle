@@ -57,6 +57,23 @@ export function foliage(map, cut = .42) {
       #endif`); };
   m.customProgramCacheKey = () => 'leaf'; return m;
 }
+// Leaves of the trees: each spray's own little slopes play over the round light of its clump, sun comes through from behind, and far copies keep their body.
+export function crown(map, slopes, cut = .4, keep = '.16') {
+  const m = new THREE.MeshPhysicalMaterial({ map, alphaTest: cut, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .75, specularIntensity: .22, vertexColors: true });
+  m.onBeforeCompile = s => { s.uniforms.t = wind; s.uniforms.cutA = cutA; s.uniforms.cutB = cutB; if (slopes) s.uniforms.slopes = { value: slopes };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t; varying vec3 vCut;').replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 w=vec4(position,1.); vec3 o=vec3(0.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w; o=instanceMatrix[3].xyz;\n#endif\nvCut=(modelMatrix*w).xyz;
+  float k=position.y*.004, gust=.6+.4*sin(t*.37+o.x*.05+o.z*.08); transformed.x+=(sin(t*1.3+o.x+position.y*.6+position.z)*k+sin(t*4.1+position.x*3.+position.z*5.+uv.y*2.)*.012)*gust; transformed.z+=cos(t*1.1+o.z+position.x*.7)*k*gust; transformed.y+=sin(t*3.3+position.z*4.+position.x*2.)*.014*gust; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCut;' + (slopes ? ' uniform sampler2D slopes;' : '') + CDEF)
+      .replace('#include <map_fragment>', CLEAR + `\n{ vec4 px=texture2D(map,vMapUv); vec2 g=vMapUv*vec2(textureSize(map,0)); float lod=.5*log2(max(dot(dFdx(g),dFdx(g)),dot(dFdy(g),dFdy(g)))); px.a*=1.+max(0.,lod)*${keep}; diffuseColor*=px; }`)
+      .replace('#include <normal_fragment_begin>', slopes ? `vec3 normal=normalize(vNormal); { vec3 dp1=dFdx(vViewPosition), dp2=dFdy(vViewPosition), F=normalize(cross(dp1,dp2)); vec2 d1=dFdx(vMapUv), d2=dFdy(vMapUv); vec3 a2=cross(dp2,F), a1=cross(F,dp1), T=a2*d1.x+a1*d2.x, B=a2*d1.y+a1*d2.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 m=texture2D(slopes,vMapUv).xyz*2.-1.; vec3 L=normalize(mat3(-T*k,-B*k,F)*m); if(dot(L,normal)<0.) L=-L; normal=normalize(normal+L*.75); } vec3 nonPerturbedNormal=normal;` : 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse*=1.45;
+      #if NUM_DIR_LIGHTS > 0
+      { vec3 L=directionalLights[0].direction, E=normalize(vViewPosition); float back=pow(clamp(-dot(E,L)*.5+.5,0.,1.),2.5), th=(.70*back+.34*clamp(.5-dot(normal,L)*.6,0.,1.))*smoothstep(.2,.95,vColor.g); reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.,1.12,.42)*th*.62; }
+      #endif`); };
+  m.customProgramCacheKey = () => 'crown' + !!slopes + keep; return m;
+}
 // Window glass. Pale panes are blinds just behind the glass; dark ones show a small made-up room, worked out per pixel, and some rooms have a light on after dark.
 export const night = { value: 0 };
 // Pictures of the real rooms, taken by peep.js. A pane walks along the line of sight until it is behind what the picture shows there.
@@ -81,7 +98,7 @@ export function makeMaterials() { const std = (o) => new THREE.MeshStandardMater
   // painted or stained boards: the grain only, the colour comes from the piece
   timber: scan('i_oak', .8, { r: false, color: new THREE.Color(2.36, 4.02, 8.66), vary: .3, bump: .9, roughness: .82 }),
   paint: std({ roughness: .55 }), metal: std({ roughness: .4, metalness: .7 }), glass: windowGlass(), pane: new THREE.MeshPhysicalMaterial({ color: '#0b1210', roughness: .03, envMapIntensity: 2.2, transparent: true, opacity: .34, depthWrite: false }),
-  lamp: std({ roughness: .4, emissive: '#ffd9a0', emissiveIntensity: 0 }), rubber: std({ roughness: .95 }), hair: ribbon(), leaf: foliage(image('leaf.webp')), sprig: foliage(image('sprig.webp')), needle: foliage(image('needle.webp'), .4) }; }
+  lamp: std({ roughness: .4, emissive: '#ffd9a0', emissiveIntensity: 0 }), rubber: std({ roughness: .95 }), hair: ribbon(), leaf: crown(image('leaves_c.webp'), LITE ? null : image('leaves_n.webp', false)), needle: crown(image('needles_c.webp'), LITE ? null : image('needles_n.webp', false), .34, '.05') }; }
 
 const CELL = 60;
 export class World {
@@ -121,3 +138,5 @@ export class Pen {
   rod(mat, col, A, B, r = .03, seg = 6) { const a = this.P(...A), b = this.P(...B), d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); g.translate(...a.add(b).multiplyScalar(.5).toArray()); this.w.geo(mat, col, g); return this; }
   wall(a0, f0, a1, f1) { this.w.wall(...this.xz(a0, f0), ...this.xz(a1, f1)); return this; }
 }
+// A drawn picture on a wall: middle at (a, y, f) of the pen's frame, looking along n.
+export function decal(p, c, w, h, a, y, f, n) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .7, transparent: true, alphaTest: .4 })); m.position.copy(p.P(a, y, f)); m.rotation.y = Math.atan2(n[0], -n[1]); m.name = 'sign'; p.w.group.add(m); }

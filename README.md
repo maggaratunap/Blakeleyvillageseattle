@@ -22,6 +22,10 @@ VR needs an `https` address.
 
 `site/js/clock.js` works out where the sun stands over Seattle for each hour of four days: April 13, June 21, October 20 and December 21. `tools/gi.py` (outdoors) and `tools/rooms.py` (rooms) bake the light that bounces off walls, ground and furniture for each of their 48 daylight hours, and apart from that for the sky and the lamps. The page mixes these for the hour and the weather (`mix.js`). Sun shadows are drawn once per hour and kept (`shade.js`).
 
+## Trees and surroundings
+
+`grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them.
+
 ## Sources
 
 - Scan: King County 2021 lidar, USGS 3DEP. Aerial photo: USDA NAIP 2017, via USGS.

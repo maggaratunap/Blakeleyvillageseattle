@@ -59,7 +59,7 @@ isl=lambda a,b_:[(a,ne(a)),(a,ne(a)+3.9),(a+.5,ne(a)+4.6),(b_-.5,ne(b_)+4.6),(b_
 for a,b_ in((23.05,27.5),(47.2,49.15)): stamp(NE(isl(a,b_)),BED)
 curb(NE([(.35,5.2)]+[(a,ne(a)) for a in np.arange(.35,23,3)]+isl(23.05,27.5)+[(a,ne(a)) for a in (31,34,37,40,43.5)]+isl(47.2,49.15)+[(a,ne(a)) for a in (55,63,72.7)]+[(72.7,7.6)]))
 # ---- the row across the bend, and the one at the entrance
-T_=row(TOP,5.35,2.6,6,5.6,-1,[0,1,2,4,5]); stamp(TOP([[5.35,5.6],[20.95,5.6],[20.95,-1],[5.35,-1]]),ASPH); g=[[5.25,5.6],[5.25,1.2],[4.6,-.2],[3.2,-.6],[2.2,.2],[2,2.6],[2.6,4.4]]; stamp(TOP(g),BED); clear.append(TOP([[.5,-1.5],[21.6,-1.5],[21.6,7.6],[.5,7.6]])); curb(TOP([[2.6,4.4],[2,2.6],[2.2,.2],[3.2,-.6],[4.6,-.2],[5.25,1.2],[5.25,5.6],[20.95,5.6],[21.1,1.1],[21.35,-.2]]))
+T_=row(TOP,5.35,2.6,6,5.6,-1,[0,1,2,4,5]); stamp(TOP([[5.35,5.6],[20.95,5.6],[20.95,-1],[5.35,-1]]),ASPH); g=[[5.25,5.6],[5.25,1.2],[4.6,-.2],[3.2,-.6],[2.2,.2],[2,2.6],[2.6,4.4]]; stamp(TOP(g),BED); clear.append(TOP([[.5,-1.5],[21.6,-1.5],[21.6,7.6],[.5,7.6]])); curb(TOP([[5.25,1.2],[5.25,5.6],[20.95,5.6],[21.1,1.1],[21.35,-.2]]))
 stamp(TOP([[5.25,5.6],[20.95,5.6],[20.95,7.3],[5.25,7.3]]),WALK)
 row(END,3.45,2.53,5,-.2,1,[0,1,2,3]); stamp(END([[3.45,-.2],[16.1,-.2],[16.1,6],[3.45,6]]),ASPH); clear.append(END([[2,-2],[17.5,-2],[17.5,1.5],[2,1.5]])); curb(END([[3.45,4.2],[3.45,-.2],[16.1,-.2],[16.1,3.6]]))
 stamp([(24.3,11.6),(31.8,6.4),(30,3.6),(22.9,8.7)],ASPH); stamp([(44.35,17.6),(45.2,17.6),(45.55,10.4),(44.7,10.4)],WALK) # no walk across the drive there; a concrete gutter crosses it further on (photo from above, scan)
@@ -68,6 +68,20 @@ CC=Frame((14.01,-3.12),1.02); stamp(CC([[0,0],[10.3,0],[14.2,0],[17,2.5],[17.2,-
 stamp(CC([[-3.4,2.1],[4.4,2.1],[4.4,5.5],[-1,5.5]]),BED); stamp(CC([[-3.6,0],[14.2,0],[14.2,2.1],[8.6,2.1],[8.6,6],[4.4,6],[4.4,2.1],[-3.6,2.1]]),WALK); stamp(CC([[8.7,2.1],[13.2,2.1],[13.2,3.6],[8.7,3.6]]),BED)
 low=CC([[0,0],[0,-5]]).tolist()+[[18.4,-7.4],[16.75,-9.5]]; stamp(low+[[15.6,-9.2],[13.2,-6.4]],BED); pl=CC([[10.3,0],[10.3,-4.6],[11,-5.2],[13,-4.9],[14.3,-3.6],[14.7,-1.8],[14.2,0]]); stamp(pl,BED)
 row(CC,0,2.9,3,0,-1,[0,2],ends=(0,1)); [lines.append([*CC([8.85+.0*k,-.3-k*.9]),*CC([10.15,-1.1-k*.9])]) for k in range(5)]; curb(low[::-1]+CC([[10.3,0]]).tolist()+pl.tolist()[1:]); clear.append([(12.4,-8),(16.2,-9.6),(20.5,-7),(27.2,8),(24.8,12.8),(18,12.5),(15.5,8),(8,1.5)])
+# ---- bin yards beside the drive (site/js/yards.js draws their walls): paving inside, weeds and bark around
+YT=Frame((28.45,14.65),.25); YZ=Frame((22.25,-21.45),1.06); stamp(TOP([[2.3,4.6],[5.1,4.9],[5.1,-.1],[2.3,-.3]]),GRASS); stamp(YT([[-3.2,-1.35],[1.55,-1.35],[1.55,1.45],[-3.2,1.45]]),ASPH)
+stamp(YZ([[-2.6,-2.5],[2.6,-2.5],[2.9,2.6],[-2.4,2.3]]),BED); stamp(YZ([[-3.4,-1.75],[1.75,-1.75],[1.75,1.65],[-3.4,1.65]]),ASPH); clear.append([(19,-15.5),(25.6,-16.2),(25.6,-24.6),(19,-24.6)]); curb(YZ([[2.75,-2.4],[2.9,2.5],[-1.7,2.4]]))
+# ---- Nordheim Court's paved court, west of buildings E and F (site/js/nordheim.js)
+stamp([(-93.9,14.9),(-70,14.9),(-66.2,16.6),(-66.2,21.8),(-71,22.9),(-93.9,22.9)],WALK); stamp([(-88,13.3),(-75,13.3),(-75,14.9),(-88,14.9)],BED); stamp([(-93.9,22.9),(-69,22.9),(-69,26.6),(-93.9,26.6)],BED); stamp([(-110,21),(-94,21),(-94,26.5),(-110,26.5)],WALK)
+# ---- the blue and yellow playground between H, J, B and A: bark, with a timber edge (site/js/site.js)
+FORT=[(68.9,-61.3),(66.4,-60.6),(63.2,-61.0),(61.2,-63.0),(60.9,-66.0),(62.2,-69.0),(65.4,-70.6),(68.6,-69.9),(69.0,-66)]; stamp(FORT,BED); stamp([(71.4,-68.4),(74.5,-68.2),(77,-70.5),(71.4,-72.6)],BED)
+# ---- the way in from 30th Avenue: planted strips on both sides, trunks out of the drive, yellow centre line (site/js/entry.js)
+stamp([(113,-88.8),(117,-92.4),(121,-95),(126,-96.7),(149.6,-96.7),(149.6,-98.1),(110,-98.1),(110.6,-92)],BED); stamp([(122.6,-80.5),(123,-84.8),(127,-87.4),(133,-88.3),(145,-88.4),(149.6,-87.6),(150.4,-82),(146.6,-84),(138,-84),(129,-74),(125,-73)],BED)
+for a in range(128,150,1): lines.append([a,-91.55+.03*(a>140),a+1,-91.55+.03*(a+1>140),'y'])
+lines+= [[128,-91.55,124.7,-90.9,'y'],[124.7,-90.9,121.6,-89.2,'y'],[121.6,-89.2,118.6,-86.2,'y']]
+clear.append([(121,-88.6),(151,-88.6),(151,-82),(128,-74),(121,-79)]); stamp([(152.6,-68),(165.2,-68),(165.2,-94),(152.6,-94)],ASPH)
+YK=Frame((110.4,-86.9),-.56); stamp(YK([[-2.2,-1.35],[3.1,-1.35],[3.1,3.4],[-2.2,3.4]]),ASPH); clear.append(YK([[-2.4,-1.5],[3.3,-1.5],[3.3,4.4],[-2.4,4.4]]).tolist())
+MOVE={206:(130.6,-86.9),192:(135.2,-86.6),272:(141.4,-87.2),432:(123.6,-81.6),376:(123.2,-84.2),158:(117.6,-94.4),104:(119.9,-97.2),170:(125,-97.4)}
 # ---- write it out
 inside=lambda poly,x,y:cv2.pointPolygonTest(np.asarray(poly,'f4').reshape(-1,1,2),(float(x),float(y)),False)>=0
 px=lambda p:(np.c_[(p[:,0]-x0)/r-.5,(y1-p[:,1])/r-.5]*16).round().astype('i4')
@@ -88,7 +102,7 @@ def cut(c): # old curbs, without the parts that the layout draws again
 S['curbs']=[k for c in S['curbs'] for k in cut(c)]+[[[round(float(v),2) for v in q] for q in c] for c in curbs]
 mine=[c for c in cars]; NOT=[(-.62,59.62),(1.12,57.62),(5.88,54.38),(17.62,44.88),(18.88,48.88),(77.5,54.5),(73,33.4),(77.7,-96.3)] # hedges by the trail and the south fence, read as cars before
 zone=[[(-66,-37),(-26,-37),(-26,2),(-66,2)],NE([[-6,-1],[74,-1],[74,9],[-6,9]]),WE([[2,-6],[34,-6],[34,8],[2,8]]),TOP([[1,-2],[23,-2],[23,8],[1,8]]),CC([[-1,1],[-1,-7],[10,-7],[10,1]]),SE([[5,-6],[20,-6],[20,2],[5,2]]),END([[2,-2],[18,-2],[18,6],[2,6]])]
-old=[c for c in S['cars'] if not any(inside(z,*c[:2]) for z in zone) and not any(np.hypot(c[0]-a,c[1]-b)<2.5 for a,b in NOT)]
+old=[c for c in S['cars'] if not (-115<c[0]<-66 and 12<c[1]<27) and not (118<c[0]<136 and -100<c[1]<-93.5) and not any(inside(z,*c[:2]) for z in zone) and not any(np.hypot(c[0]-a,c[1]-b)<2.5 for a,b in NOT)]
 hedge=[[round(c[0]+d*np.cos(c[2]),2),round(c[1]+d*np.sin(c[2]),2),c[4]] for c in S['cars'] if any(np.hypot(c[0]-a,c[1]-b)<2.5 for a,b in NOT) for d in(-1.4,0,1.4)]
 def box(c): e=np.array([np.cos(c[2]),np.sin(c[2])]); f=np.array([-e[1],e[0]]); return np.array([np.array(c[:2])+e*a*2.25+f*b*.88 for a in(-1,1) for b in(-1,1)]),e,f
 def hit(a,b): A,e,f=box(a); B,g,h=box(b); return np.hypot(a[0]-b[0],a[1]-b[1])<6 and all((A@n).max()>(B@n).min() and (B@n).max()>(A@n).min() for n in(e,f,g,h))
@@ -101,8 +115,11 @@ S['cars']=keep; S['stalls']=[[round(float(v),2) if not isinstance(v,str) else v 
 paved=lambda x,y:M[int(np.clip((y1-y)/r,0,M.shape[0]-1)),int(np.clip((x-x0)/r,0,M.shape[1]-1)),:2].max()>.4
 S['shrubs']=[q for q in S['shrubs'] if not any(inside(z,*q[:2]) for z in clear) or not(paved(*q[:2]) or inside([(-60,-30),(-38,-30),(-38,-13),(-60,-13)],*q[:2]))]+hedge; S['beds']=[q for q in S['beds'] if not paved(*q[:2])]
 for a,b_ in((23.05,27.5),(47.2,49.15)): S['shrubs']+=[[*[round(float(v),2) for v in NE([a+.95+k*1.2,ne(a)+d])],h] for k in range(int((b_-a-1.2)/1.2)+1) for d,h in((1.1,.8),(2.4,1.05),(3.6,.7))]
-S['shrubs']+=[[*[round(float(v),2) for v in TOP(p)],h] for p,h in(([3.6,.8],1.1),([3.7,2.2],1.4),([3.4,3.5],1.2))]
+S['shrubs']+=[[*[round(float(v),2) for v in YZ(p)],h] for p,h in(([2.4,-1.6],.8),([2.45,.2],.9),([2.3,1.9],.7))]
 S['shrubs']+=[[*[round(float(v),2) for v in CC(p)],h] for p,h in(([11.3,-1.2],1.5),([12.6,-2.9],1.7),([11.5,-3.6],1.2),([9.6,2.9],1.4),([11,2.9],1.5),([12.3,2.9],1.3),([-1,-1.5],.9),([-1.1,-3.2],1.1))]; S['trees'].append([*[round(float(v),2) for v in CC([12.9,-1.9])],9.4,2.9,2.8,.5,.9]) # the smaller tree in the planter
+S['play']=S['play'][:3]+[[list(q) for q in FORT]]; S['trees'][709][2]=0; S['shrubs']=[q for q in S['shrubs'] if not(107<q[0]<152 and -98.6<q[1]<-84)]+[[150.2,-84.6,1.5],[148.9,-85.5,1.1],[147.6,-86.4,1.6],[146,-87,1.1],[144.2,-85.4,1.9],[143,-86.6,1.2],[139.6,-86.6,1.2],[137.4,-86.9,.8],[133,-87.4,1],[128.4,-86.3,1.1],[126,-85.4,.9],[136.2,-97.3,1.1],[138.4,-97.4,1.2],[140.6,-97.4,1.1],[142.8,-97.4,1.2],[145,-97.4,1],[123,-96.6,.9],[133,-97.5,.6]]
+for i,q in MOVE.items(): S['trees'][i][:2]=q
+S['shrubs']=[q for q in S['shrubs'] if not(-93<q[0]<-88 and 17<q[1]<22) and not inside(FORT,*q[:2])]
 for t in S['trees']: # crowns lean over the drive toward the light; the trunks stand behind the walk
     if -63<t[0]<13.5 and -39<t[1]<-33: t[1]=-38.5
     if np.hypot(t[0]-18.3,t[1]-1.3)<.3: t[:2]=[round(float(v),2) for v in CC([4.6,1.2])]
