@@ -6,6 +6,7 @@ import { manager } from './kit.js';
 import { blend } from './mix.js';
 import { sunHours } from './clock.js';
 import { WX, WXHEAD, WXBODY } from './weather.js';
+import { LITE, lighten } from './lite.js';
 const [NX, NY, NZ] = GI.n, COLS = 8, U = { giV: { value: null }, giB: { value: null }, giO: { value: new THREE.Vector4(...GI.o, GI.c) }, giN: { value: new THREE.Vector3(...GI.n) }, giK: { value: 1 }, giS: { value: new THREE.Vector3() } };
 const pixels = src => new Promise((ok, no) => { const im = new Image(); manager.itemStart(src); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); ok(x.getImageData(0, 0, im.width, im.height).data); manager.itemEnd(src); }; im.onerror = () => { manager.itemEnd(src); no(new Error(src)); }; im.src = src; });
 // The layers lie side by side in one picture; put them back on top of each other.
@@ -18,7 +19,11 @@ export async function loadLight() { const [dir, sky] = await Promise.all(['dir',
 // Light of an hour (air.js). The old picture stays up until the new one is ready; only the last hour asked for is put up.
 let asked = 0; const WARM = [1, .6, .27], times3 = (c, k) => c.map(v => v * k);
 export async function lightFor(s, season, hour) { const n = ++asked, S = s.sky, g = (S[0] + S[1] + S[2]) / 3, k = s.up && !s.moon ? GI.sun[season][hour] : 0; const soft = S.map(v => (v * .6 + g * .4) * 1.05); const sun = k && Math.max(...s.sun) > .01 ? times3(s.sun, k) : [0, 0, 0];
-  const r = await blend('village', { n: GI.n, sky: times3(S, GI.sky), lamp: times3(WARM, GI.lamp * (.12 + .88 * s.night)), sun, file: sun[0] ? `gi_${season}_${hour}.webp` : null }); if (n !== asked) return false; const old = U.giB.value; U.giB.value = cube(r.l, NX, NY, NZ); U.giK.value = r.k; U.giS.value.set(...soft); old?.dispose(); return true; }
+  const r = await blend('village', { n: GI.n, sky: times3(S, GI.sky), lamp: times3(WARM, GI.lamp * (.12 + .88 * s.night)), sun, file: sun[0] ? `gi_${season}_${hour}.webp` : null }); if (n !== asked) return false; if (LITE && !await slices(r, n)) return false; const old = U.giB.value; if (!LITE) U.giB.value = cube(r.l, NX, NY, NZ); U.giK.value = r.k; U.giS.value.set(...soft); if (!LITE) old?.dispose(); return true; }
+// In a headset the 29 MB of a new hour go up in thin slices, one per picture, into a second cube; then the two change places.
+let spare = null, job = null; function slices(r, n) { if (!U.giB.value) { U.giB.value = cube(r.l, NX, NY, NZ); spare = cube(r.l.slice(), NX, NY, NZ); return true; } return new Promise(ok => { job?.ok(false); job = { src: cube(r.l, NX, NY, NZ), z: 0, ok, n }; }); }
+export const spares = () => [U.giB.value, spare, U.giV.value];
+export function lightStep(renderer) { const j = job; if (!j) return; if (j.n !== asked) { job = null; return j.ok(false); } const d = Math.min(20, NZ - j.z); renderer.copyTextureToTexture(j.src, spare, new THREE.Box3(new THREE.Vector3(0, 0, j.z), new THREE.Vector3(NX, NY, j.z + d)), new THREE.Vector3(0, 0, j.z)); j.z += d; if (j.z >= NZ) { job = null; [U.giB.value, spare] = [spare, U.giB.value]; j.ok(true); } }
 const HEAD = 'uniform sampler3D giV, giB; uniform vec4 giO; uniform vec3 giN, giS; uniform float giK;\n', BODY = `#include <lights_fragment_maps>
 #if defined(USE_ENVMAP) && defined(RE_IndirectDiffuse)
 { vec3 pW=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, nW=normalize((vec4(geometryNormal,0.)*viewMatrix).xyz), rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz), g=(pW+nW*.38-giO.xyz)/(giO.w*giN), e=smoothstep(vec3(0.),vec3(.03),g)*smoothstep(vec3(1.),vec3(.97),g); float w=e.x*e.z*step(0.,g.y)*smoothstep(1.,.97,g.y);
@@ -29,7 +34,22 @@ const HEAD = 'uniform sampler3D giV, giB; uniform vec4 giO; uniform vec3 giN, gi
   #endif
 }
 #endif`;
-export function lit(root, more = []) { const done = new Set(), all = [...more]; root.traverse(o => all.push(...[].concat(o.material || []))); for (const m of all) { if (!m.isMeshStandardMaterial || done.has(m) || m.userData.room) continue; done.add(m); const f = m.onBeforeCompile, key = 'gi' + m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { f.call(m, s, r); Object.assign(s.uniforms, U, WX); s.fragmentShader = HEAD + WXHEAD + s.fragmentShader.replace('#include <lights_physical_fragment>', WXBODY).replace('#include <lights_fragment_maps>', BODY); }; m.customProgramCacheKey = () => key; } }
+// The same light for a headset: no lookups in the sky picture except for glass.
+const LBODY = `#if defined(USE_ENVMAP) && defined(RE_IndirectDiffuse)
+{ vec3 pW=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, nW=normalize((vec4(geometryNormal,0.)*viewMatrix).xyz), rW=(vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz, g=(pW+nW*.38-giO.xyz)/(giO.w*giN); vec4 v=vec4(.502,.8,.502,.95); vec3 b=vec3(0.);
+  if(all(greaterThan(g,vec3(0.)))&&all(lessThan(g,vec3(1.)))){ v=texture(giV,g); b=texture(giB,g).rgb; b*=b*giK*(1.+snow*1.6); }
+  vec3 M=(v.rgb-.502)/1.6; float oc=clamp(v.a+2.*dot(M,nW),0.,1.); oc+=.075*(1.-oc); float so=clamp((v.a+2.*dot(M,rW))*1.2,0.,1.); iblIrradiance+=PI*(giS*oc+b*(1.-.55*nW.y));
+  #ifdef MIRROR
+  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*so+b*(1.-so);
+  #else
+  radiance+=giS*mix(.4,1.05,smoothstep(-.25,.25,rW.y))*so+b*(1.-so);
+  #endif
+  #ifdef USE_CLEARCOAT
+  clearcoatRadiance+=getIBLRadiance(geometryViewDir,geometryClearcoatNormal,material.clearcoatRoughness)*so+b*(1.-so);
+  #endif
+}
+#endif`;
+export function lit(root, more = []) { const done = new Set(), all = [...more]; root.traverse(o => all.push(...[].concat(o.material || []))); for (const m of all) { if (!m.isMeshStandardMaterial || done.has(m) || m.userData.room) continue; done.add(m); const f = m.onBeforeCompile, key = 'gi' + (LITE && m.roughness < .2 ? 'M' : '') + m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { f.call(m, s, r); Object.assign(s.uniforms, U, WX); s.fragmentShader = HEAD + WXHEAD + s.fragmentShader.replace('#include <lights_physical_fragment>', WXBODY).replace('#include <lights_fragment_maps>', LITE ? LBODY : BODY); if (LITE) { if (m.roughness < .2) s.fragmentShader = '#define MIRROR\n' + s.fragmentShader; lighten(s); } }; m.customProgramCacheKey = () => key; } }
 
 // Rooms have their own, finer light (rooms.py): 16 cm cells that follow each building, holding daylight, bounced light and lamps. One set of pictures per building part and time of day.
 const LIFT = 2; // rooms are shown brighter against the sun patches than a camera would, closer to how the eye sees them
@@ -51,5 +71,5 @@ export class RoomLight {
   // Brightness at a point, for the eye getting used to it. Dark corners are lifted a little, as the eye does.
   at(x, y, z) { if (!this.data) return 0; const { o, e, f, n, c } = this.R, X = x - o[0], Z = z - o[2], i = Math.floor((X * e[0] + Z * e[1]) / c), j = Math.floor((y - o[1]) / c), k = Math.floor((X * f[0] + Z * f[1]) / c); if (i < 0 || j < 0 || k < 0 || i >= n[0] || j >= n[1] || k >= n[2]) return 0; const p = ((k * n[1] + j) * n[0] + i) * 4, q = v => (v / 255) ** 2 * this.scale, l = .3 * q(this.data[p]) + .6 * q(this.data[p + 1]) + .1 * q(this.data[p + 2]); return l * ((l + .0008) / .03) ** -.34; }
   // A copy of the room materials that reads this building's light.
-  mats(base) { return Object.fromEntries(Object.entries(base).map(([k, m]) => { const c = m.clone(), f = m.onBeforeCompile, key = 'rm' + m.customProgramCacheKey(), Q = this.Q; c.userData.room = true; c.onBeforeCompile = (s, r) => { f.call(c, s, r); Object.assign(s.uniforms, Q); s.fragmentShader = RHEAD + s.fragmentShader.replace('#include <lights_fragment_maps>', RBODY); }; c.customProgramCacheKey = () => key; return [k, c]; })); }
+  mats(base) { return Object.fromEntries(Object.entries(base).map(([k, m]) => { const c = m.clone(), f = m.onBeforeCompile, key = 'rm' + m.customProgramCacheKey(), Q = this.Q; c.userData.room = true; c.onBeforeCompile = (s, r) => { f.call(c, s, r); Object.assign(s.uniforms, Q); s.fragmentShader = RHEAD + s.fragmentShader.replace('#include <lights_fragment_maps>', LITE ? RBODY.replace('#include <lights_fragment_maps>', '') : RBODY); if (LITE) lighten(s); }; c.customProgramCacheKey = () => key; return [k, c]; })); }
 }

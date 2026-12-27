@@ -10,6 +10,8 @@ export class Shade {
     sun.target.position.copy(s.target); sun.position.copy(dir).multiplyScalar(300).add(s.target); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); const c = sh.camera; Object.assign(c, { left: s.box[0], right: s.box[1], bottom: s.box[2], top: s.box[3], near: 1, far: 600 }); c.updateProjectionMatrix();
     if (fresh) { this.renderer.shadowMap.needsUpdate = true; this.drawn++; } else sh.matrix.copy(s.matrix); return fresh; }
   drop(name) { const s = this.slots[name]; if (!s || s === this.now) return; s.map?.dispose(); delete this.slots[name]; }
+  // A picture made ahead of time, in a drawing pass of its own that shows nothing.
+  ahead(scene, only) { const { renderer } = this, xr = renderer.xr, on = xr.enabled, rt = renderer.getRenderTarget(), hidden = scene.children.filter(o => o.visible && !o.isLight && o !== this.sun.target); this.rt ||= new THREE.WebGLRenderTarget(1, 1); this.eye ||= new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); for (const o of hidden) o.visible = false; xr.enabled = false; renderer.setRenderTarget(this.rt); this.show = () => { only.visible = true; }; this.hide = () => { only.visible = false; }; renderer.render(scene, this.eye); this.show = this.hide = null; renderer.setRenderTarget(rt); xr.enabled = on; for (const o of hidden) o.visible = true; }
   stale() { for (const k in this.slots) this.slots[k].stamp = null; }
 }
 export const corners = (x0, x1, y0, y1, z0, z1) => [x0, x1].flatMap(x => [y0, y1].flatMap(y => [z0, z1].map(z => new THREE.Vector3(x, y, z))));

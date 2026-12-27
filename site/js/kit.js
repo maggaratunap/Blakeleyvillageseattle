@@ -1,6 +1,7 @@
 // Building kit: shapes are merged into one mesh per material and grid cell. Metres; x east, y up, z south.
 import * as THREE from 'three';
 import { SCENE, TERRAIN } from '../data/scene.js';
+import { LITE, weld } from './lite.js';
 export const BASE = 12, V = (x, y, z) => new THREE.Vector3(x, y, z);
 let seed = 7; export const rnd = () => (seed = seed * 16807 % 2147483647, (seed - 1) / 2147483646), range = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)];
 export const reseed = s => { seed = (Math.abs(s | 0) % 2147483646) + 1; };
@@ -26,13 +27,13 @@ export function weather(m, vary = .16) {
 export function scan(name, size, o = {}) {
   const { vary, bump = 1, r = true, ...rest } = o, set = t => { t.repeat.set(1 / size, 1 / size); return t; };
   const p = { vertexColors: true, roughness: .92, map: set(image(name + '_c.jpg')), normalMap: set(image(name + '_n.jpg', false)), normalScale: new THREE.Vector2(bump, bump), ...rest };
-  if (r) { p.roughnessMap = set(image(name + '_r.jpg', false)); p.roughness = 1; }
+  if (r && !LITE) { p.roughnessMap = set(image(name + '_r.jpg', false)); p.roughness = 1; }
   return weather(new THREE.MeshStandardMaterial(p), vary);
 }
 export const fine = { value: 1 }; // share of the finest twigs that is drawn, see cull.js
 export const pixel = { value: .002 }; // size of one pixel at 1 m, kept up to date by the renderer
 // Branches that would reach into rooms are cut off at the walls. The boxes nearest the viewer are kept here (homes.js): centre, first axis; half sizes, top.
-export const CUTS = 8, cutA = { value: Array.from({ length: CUTS }, () => new THREE.Vector4(1e5, 1e5, 1, 0)) }, cutB = { value: Array.from({ length: CUTS }, () => new THREE.Vector4(0, 0, -1e3, 0)) };
+export const CUTS = LITE ? 4 : 8, cutA = { value: Array.from({ length: CUTS }, () => new THREE.Vector4(1e5, 1e5, 1, 0)) }, cutB = { value: Array.from({ length: CUTS }, () => new THREE.Vector4(0, 0, -1e3, 0)) };
 const CLEAR = `\n for(int i=0;i<${CUTS};i++){ vec4 A=cutA[i], B=cutB[i]; vec2 q=vCut.xz-A.xy; if(vCut.y<B.z&&abs(dot(q,A.zw))<B.x&&abs(dot(q,vec2(-A.w,A.z)))<B.y) discard; }`, CDEF = `\nuniform vec4 cutA[${CUTS}], cutB[${CUTS}];`;
 // Bark and twigs. A twig never gets thinner than a pixel; past that it fades instead, so bare crowns stay fine and calm.
 function woody(m, thin) { weather(m, .14); const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.uniforms.pixel = pixel; s.uniforms.t = wind; s.uniforms.cutA = cutA; s.uniforms.cutB = cutB;
@@ -58,7 +59,7 @@ export function foliage(map, cut = .42) {
 }
 // Window glass. Pale panes are blinds just behind the glass; dark ones show a small made-up room, worked out per pixel, and some rooms have a light on after dark.
 export const night = { value: 0 };
-export function windowGlass() { const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.35 }); m.onBeforeCompile = s => { s.uniforms.night = night;
+export function windowGlass() { const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .04, metalness: 0, clearcoat: LITE ? 0 : 1, clearcoatRoughness: .02, envMapIntensity: 1.35, ...LITE && { ior: 1.9 } }); m.onBeforeCompile = s => { s.uniforms.night = night;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vF=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vF; uniform float night; float hr(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}')
       .replace('#include <color_fragment>', `vec3 pane=vColor.rgb, F=normalize(vF), tx=normalize(cross(vec3(0.,1.,0.),F)), glow=vec3(0.); float along=dot(vP,tx), dark=step(max(pane.r,pane.g),.25);
@@ -70,18 +71,20 @@ export function windowGlass() { const m = new THREE.MeshPhysicalMaterial({ verte
 export function makeMaterials() { const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); return {
   siding: scan('siding', 2.4, { side: THREE.DoubleSide, shadowSide: THREE.FrontSide, r: false, vary: .22, bump: 1.1, roughness: .85 }), shingle: scan('shingle', 2, { r: false, vary: .3, bump: 1, roughness: .97 }),
   concrete: scan('concrete', 2.5, { vary: .2 }), brick: scan('brick', 1.8), plaster: scan('plaster', 3), asphalt: scan('asphalt', 4), bark: woody(scan('bark', 1, { bump: 1.6, r: false, roughness: .95 }), false), twig: woody(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), true), soil: scan('soil', 2.4),
+  // painted or stained boards: the grain only, the colour comes from the piece
+  timber: scan('i_oak', .8, { r: false, color: new THREE.Color(2.36, 4.02, 8.66), vary: .3, bump: .9, roughness: .82 }),
   paint: std({ roughness: .55 }), metal: std({ roughness: .4, metalness: .7 }), glass: windowGlass(), pane: new THREE.MeshPhysicalMaterial({ color: '#0b1210', roughness: .03, envMapIntensity: 2.2, transparent: true, opacity: .34, depthWrite: false }),
   lamp: std({ roughness: .4, emissive: '#ffd9a0', emissiveIntensity: 0 }), rubber: std({ roughness: .95 }), hair: ribbon(), leaf: foliage(image('leaf.webp')), sprig: foliage(image('sprig.webp')), needle: foliage(image('needle.webp'), .4) }; }
 
 const CELL = 60;
 export class World {
-  constructor(m) { this.mats = m; this.b = new Map(); this.walls = []; this.posts = []; this.group = new THREE.Group(); this.lamps = []; this.pads = []; this.pits = []; this.floors = []; this.noGround = []; this.toys = []; this.blocks = []; this.doors = []; }
+  constructor(m) { this.mats = m; this.b = new Map(); this.walls = []; this.posts = []; this.group = new THREE.Group(); this.lamps = []; this.pads = []; this.pits = []; this.roofed = []; this.floors = []; this.noGround = []; this.toys = []; this.blocks = []; this.doors = []; }
   add(mat, col, p, n, u, tag = '') { const cx = p[0], cz = p[2], S = mat === 'glass' ? 24 : CELL, k = `${mat}|${Math.floor(cx / S)}|${Math.floor(cz / S)}|${tag}`; let b = this.b.get(k); if (!b) this.b.set(k, b = { mat, p: [], n: [], u: [], c: [] }); const c = new THREE.Color(col); for (let i = 0; i < p.length; i++) { b.p.push(p[i]); b.n.push(n[i]); } for (const x of u) b.u.push(x); for (let i = 0; i < p.length; i += 3) b.c.push(c.r, c.g, c.b); }
   geo(mat, col, g, m) { g = g.index ? g.toNonIndexed() : g; if (m) g.applyMatrix4(m); this.add(mat, col, g.attributes.position.array, g.attributes.normal.array, g.attributes.uv.array); }
   // copies shapes already drawn somewhere else
   take(o) { const k = 'take' + o.mat; let b = this.b.get(k); if (!b) this.b.set(k, b = { mat: o.mat, p: [], n: [], u: [], c: [] }); for (const j of 'pnuc') for (const x of o[j]) b[j].push(x); }
   wall(ax, az, bx, bz, top = 1e3) { this.walls.push([ax, az, bx, bz, top]); }
-  build() { for (const b of this.b.values()) { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', b.p, 3], ['normal', b.n, 3], ['uv', b.u, 2], ['color', b.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, this.mats[b.mat]); m.castShadow = b.mat !== 'pane'; m.receiveShadow = true; m.name = b.mat; if (b.mat === 'pane') m.renderOrder = 2; this.group.add(m); } this.b.clear(); return this.group; }
+  build() { for (const b of this.b.values()) { const g = LITE ? weld(b) : new THREE.BufferGeometry(); if (!LITE) for (const [k, a, s] of [['position', b.p, 3], ['normal', b.n, 3], ['uv', b.u, 2], ['color', b.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, this.mats[b.mat]); m.castShadow = b.mat !== 'pane'; m.receiveShadow = true; m.name = b.mat; if (b.mat === 'pane') m.renderOrder = 2; this.group.add(m); } this.b.clear(); return this.group; }
 }
 // A pen draws in a local frame: a along, y up (metres above sea level minus BASE), f towards the front.
 export class Pen {
@@ -103,6 +106,11 @@ export class Pen {
     q([[a0, y0, f0], [a0, y0, f1], [a0, y1, f1], [a0, y1, f0]], [-1, 0, 0]); q([[a1, y0, f0], [a1, y0, f1], [a1, y1, f1], [a1, y1, f0]], [1, 0, 0]);
     q([[a0, y1, f0], [a1, y1, f0], [a1, y1, f1], [a0, y1, f1]], [0, 1, 0]); q([[a0, y0, f0], [a1, y0, f0], [a1, y0, f1], [a0, y0, f1]], [0, -1, 0]); return this;
   }
+  // Sawn board or post from A to B with the grain along it: w wide (level), h high. No two show the same piece of grain.
+  beam(col, A, B, w, h, ends = true) { const a = this.P(...A), b = this.P(...B), d = b.clone().sub(a), L = d.length(); d.divideScalar(L); const x = V(0, 1, 0).cross(d); if (x.lengthSq() < 1e-4) x.set(this.e[0], 0, -this.e[1]); x.normalize(); const y = d.clone().cross(x), k = Math.abs(Math.sin(a.x * 12.99 + a.y * 78.2 + a.z * 37.7) * 43758.5) % 1, C = new THREE.Color(col).multiplyScalar(.88 + .24 * k), at = (o, i, j) => o.clone().addScaledVector(x, i * w / 2).addScaledVector(y, j * h / 2), p = [], N = [], u = [];
+    const quad = (c, n, uv) => { for (const i of [0, 1, 2, 0, 2, 3]) { p.push(c[i].x, c[i].y, c[i].z); N.push(n.x, n.y, n.z); u.push(uv[i][0] + k * 7, uv[i][1] + k * 13); } };
+    for (const [i0, j0, i1, j1, n, s] of [[1, -1, 1, 1, x, h], [1, 1, -1, 1, y, w], [-1, 1, -1, -1, x.clone().negate(), h], [-1, -1, 1, -1, y.clone().negate(), w]]) quad([at(a, i0, j0), at(a, i1, j1), at(b, i1, j1), at(b, i0, j0)], n, [[0, 0], [s, 0], [s, L], [0, L]]);
+    if (ends) { quad([at(b, -1, -1), at(b, 1, -1), at(b, 1, 1), at(b, -1, 1)], d, [[0, 0], [w, 0], [w, .02], [0, .02]]); quad([at(a, 1, -1), at(a, -1, -1), at(a, -1, 1), at(a, 1, 1)], d.clone().negate(), [[0, 0], [w, 0], [w, .02], [0, .02]]); } this.w.add('timber', C, p, N, u); return this; }
   rod(mat, col, A, B, r = .03, seg = 6) { const a = this.P(...A), b = this.P(...B), d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); g.translate(...a.add(b).multiplyScalar(.5).toArray()); this.w.geo(mat, col, g); return this; }
   wall(a0, f0, a1, f1) { this.w.wall(...this.xz(a0, f0), ...this.xz(a1, f1)); return this; }
 }

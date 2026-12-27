@@ -5,6 +5,7 @@ import { Pen, BASE, V, EXT, groundAt, cellHeight, rnd, range, pick, reseed, imag
 import { TERRAIN } from '../data/scene.js';
 import { grow } from './grow.js';
 import { propShape } from './props.js';
+import { LITE } from './lite.js';
 
 export const LEAFY = { value: 0 }, WINTER = { value: 0 }; // fallen leaves in autumn; tired grass in winter
 export function ground(pits = []) {
@@ -14,23 +15,25 @@ export function ground(pits = []) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeVertexNormals();
   const T = {}; for (const k of ['asphalt', 'concrete', 'grass', 'soil']) T[k] = image(k + '_c.jpg'); const nA = image('asphalt_n.jpg', false), nG = image('grass_n.jpg', false), mask = image('mask.png', false), inten = image('inten.jpg', false);
   for (const t of [mask, inten]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; }
-  const m = new THREE.MeshStandardMaterial({ roughness: .95, map: mask });
+  const m = new THREE.MeshStandardMaterial({ roughness: .95, map: mask }), NP = LITE ? 6 : 24, pitA = { value: pitList(pits, p => [...p.x, p.a, p.b]) }, pitB = { value: pitList(pits, p => [p.e[0], -p.e[1], p.f[0], -p.f[1]]) };
+  // a headset only looks at the stair pits nearest to you
+  if (LITE) { const all = pitA.value.map((a, i) => [a, pitB.value[i]]); ground.near = (x, z) => { all.sort(([a], [b]) => Math.hypot(a.x - x, a.y - z) - Math.hypot(b.x - x, b.y - z)); pitA.value = all.slice(0, NP).map(q => q[0]); pitB.value = all.slice(0, NP).map(q => q[1]); }; ground.near(0, 0); }
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: { value: T.asphalt }, tC: { value: T.concrete }, tG: { value: T.grass }, tS: { value: T.soil }, nA: { value: nA }, nG: { value: nG }, tM: { value: mask }, tI: { value: inten }, leafy: LEAFY, cold: WINTER, pitA: { value: pitList(pits, p => [...p.x, p.a, p.b]) }, pitB: { value: pitList(pits, p => [p.e[0], -p.e[1], p.f[0], -p.f[1]]) } });
+    Object.assign(s.uniforms, { tA: { value: T.asphalt }, tC: { value: T.concrete }, tG: { value: T.grass }, tS: { value: T.soil }, nA: { value: nA }, nG: { value: nG }, tM: { value: mask }, tI: { value: inten }, leafy: LEAFY, cold: WINTER, pitA, pitB });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vU;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=position; vU=uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; varying vec2 vU; uniform sampler2D tA,tC,tG,tS,nA,nG,tM,tI; uniform vec4 pitA[24]; uniform vec4 pitB[24]; uniform float leafy, cold; vec4 W;
+      varying vec3 vW; varying vec2 vU; uniform sampler2D tA,tC,tG,tS,nA,nG,tM,tI; uniform vec4 pitA[${NP}]; uniform vec4 pitB[${NP}]; uniform float leafy, cold; vec4 W;
 #define TAR .46
 #define PAVE (W.r+W.g*.8)
 #define TRAFFIC (W.r*.6+W.g*.35)
 
       float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}`)
-      .replace('#include <map_fragment>', `vec2 q=vW.xz; for(int i=0;i<24;i++){ vec2 d=q-pitA[i].xy; if(abs(dot(d,pitB[i].xy))<pitA[i].z&&abs(dot(d,pitB[i].zw))<pitA[i].w) discard; } vec2 jit=(vec2(n2(q*5.),n2(q*5.+31.))-.5)*.00012; vec3 k=texture2D(tM,vU+jit).rgb; float laser=texture2D(tI,vU).r; vec3 fk=max(fwidth(k)*.8,vec3(.03));
+      .replace('#include <map_fragment>', `vec2 q=vW.xz; for(int i=0;i<${NP};i++){ vec2 d=q-pitA[i].xy; if(abs(dot(d,pitB[i].xy))<pitA[i].z&&abs(dot(d,pitB[i].zw))<pitA[i].w) discard; } vec2 jit=(vec2(n2(q*5.),n2(q*5.+31.))-.5)*.00012; vec3 k=texture2D(tM,vU+jit).rgb; float laser=texture2D(tI,vU).r; vec3 fk=max(fwidth(k)*.8,vec3(.03));
       k=vec3(smoothstep(.5-fk.r,.5+fk.r,k.r),smoothstep(.5-fk.g,.5+fk.g,k.g+(n2(q*14.)-.5)*.05),smoothstep(.36,.62,k.b+(n2(q*9.)-.5)*.2)); float soft=n2(q*1.3)*.6+n2(q*4.)*.4; k.b=clamp(k.b*(.75+soft*.5),0.,1.); W=vec4(k.r,k.g*(1.-k.r),k.b*(1.-max(k.r,k.g)),0.); W.a=max(0.,1.-W.r-W.g-W.b);
       vec3 a=texture2D(tA,q/3.1).rgb, c, so; { float ag=dot(a,vec3(.33)), big=n2(q*.21)*.6+n2(q*.83)*.4, seam=smoothstep(.035,.0,abs(n2(q*.23+3.)-.5))*smoothstep(.35,.6,n2(q*.7+40.)); a=mix(vec3(ag),a,.4)*vec3(1.03,1.,.95)*(.86+laser*.62)*(.82+.34*big)*(1.-.45*seam)*TAR; // asphalt: worn patches and hairline cracks
         // walks: worn concrete with fine stones showing, a joint every 1.8 m, darker along the edges
-        vec2 pq=q*85.; vec2 pi=floor(pq); float pd=9., pt=0.; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j); vec2 o=vec2(h2(pi+g),h2(pi+g+17.)); float d=length(g+o-fract(pq)); if(d<pd){pd=d;pt=h2(pi+g+5.);} }
-        float fade=smoothstep(16.,3.,length(cameraPosition-vW))*.55, gm=k.g; vec3 cc=texture2D(tC,q/2.4).rgb; cc=mix(vec3(dot(cc,vec3(.33))),cc,.5)/.36*vec3(.205,.188,.158); c=cc*mix(1.,mix(.72,1.3,pt)*(1.-.25*smoothstep(.25,.6,pd)),fade)*(.74+.5*(n2(q*.45)*.6+n2(q*2.3)*.4)); c*=mix(.62,1.,smoothstep(.0,.75,gm-.25*n2(q*7.))); vec2 jt=abs(fract(q/1.8)-.5); c*=1.-.45*smoothstep(.4945,.4975,max(jt.x,jt.y));
+        vec2 pq=q*85.; vec2 pi=floor(pq); float pd=9., pt=0.; ${LITE ? '' : 'for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)'}{ ${LITE ? 'int i=0, j=0;' : ''} vec2 g=vec2(i,j); vec2 o=vec2(h2(pi+g),h2(pi+g+17.)); float d=length(g+o-fract(pq)); if(d<pd){pd=d;pt=h2(pi+g+5.);} }
+        float fade=smoothstep(16.,3.,length(cameraPosition-vW))*${LITE ? '0.' : '.55'}, gm=k.g; vec3 cc=texture2D(tC,q/2.4).rgb; cc=mix(vec3(dot(cc,vec3(.33))),cc,.5)/.36*vec3(.205,.188,.158); c=cc*mix(1.,mix(.72,1.3,pt)*(1.-.25*smoothstep(.25,.6,pd)),fade)*(.74+.5*(n2(q*.45)*.6+n2(q*2.3)*.4)); c*=mix(.62,1.,smoothstep(.0,.75,gm-.25*n2(q*7.))); vec2 jt=abs(fract(q/1.8)-.5); c*=1.-.45*smoothstep(.4945,.4975,max(jt.x,jt.y));
         so=texture2D(tS,q/1.5).rgb*mix(vec3(.55,.36,.24),vec3(.74,.52,.36),n2(q*11.))*(.62+.6*n2(q*26.)); }
       vec3 gr=mix(texture2D(tG,q/2.6).rgb,texture2D(tG,q.yx/7.3).rgb,.5); float gl=pow(dot(gr,vec3(.3,.6,.1))/.2,1.7); gr=mix(vec3(.066,.112,.024),vec3(.135,.165,.045),n2(q*.16)*.55+n2(q*.9)*.45)*mix(.62,1.,gl)*1.08; gr=mix(gr,vec3(.20,.175,.085)*gl,smoothstep(.62,.9,n2(q*.31+7.)*.7+n2(q*2.1)*.3)*.6);
       gr=mix(gr,vec3(dot(gr,vec3(.45,.45,.1)))*vec3(1.12,1.02,.62)*.82,cold*(.45+.35*n2(q*.27+3.))); float litt=0.; if(leafy>0.){ vec2 lq=q*9.; vec2 li=floor(lq); float hh1=h2(li), den=leafy*smoothstep(.25,.75,n2(q*.22)*.6+n2(q*1.7)*.4); vec2 lo=fract(lq)-.5-(vec2(h2(li+3.),h2(li+9.))-.5)*.5; float an=hh1*6.28; lo=mat2(cos(an),-sin(an),sin(an),cos(an))*lo; float sh=length(lo*vec2(1.,1.5))-.30-.10*cos(atan(lo.y,lo.x)*5.); litt=step(sh,0.)*step(h2(li+21.),den); vec3 lc=mix(vec3(.42,.20,.045),mix(vec3(.30,.09,.03),vec3(.36,.26,.10),h2(li+33.)),h2(li+12.)); lc*=.7+.6*h2(li+44.); a=mix(a,lc,litt); c=mix(c,lc,litt); gr=mix(gr,lc,litt); so=mix(so,lc,litt); }
