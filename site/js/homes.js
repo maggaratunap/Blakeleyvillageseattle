@@ -5,10 +5,15 @@ import { scan, CUTS, cutA, cutB } from './kit.js';
 import { roomMaterials, furnitureMaterial, furnish, furnishing } from './rooms.js';
 import { RoomLight } from './light.js';
 import { LITE, weld, batches } from './lite.js';
+import { FURN as MODELS } from './furn_index.js';
+import { PICK } from './grab.js';
+import { ballMaterial } from './balls.js';
+import { HATCH } from './hall.js';
 export const MIRROR = 3; // layer that the bathroom mirrors draw; 1 and 2 are the eyes of a headset
 const BUILD = 46, NOW = 14, OPEN = 32, REAL = 8, DROP = 90, FURN = 24; // metres from the building; from REAL on, the rooms themselves are drawn, before that their pictures (peep.js)
 export class Homes {
-  constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.blocks = world.blocks; this.night = 0; this.tick = 0; this.reach = 1; this.real = REAL; this.addWalls = () => { };
+  constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.base.ball = ballMaterial(); this.taken = new Set(); this.hatch = HATCH; // what was carried off, and the kitchen shutter (grab.js)
+    this.blocks = world.blocks; this.night = 0; this.tick = 0; this.reach = 1; this.real = REAL; this.addWalls = () => { };
     for (const b of this.blocks) { b.boxes = b.foot.map(([a0, a1, v0, v1]) => { const [x, z] = b.p.xz((a0 + a1) / 2, (v0 + v1) / 2); return { x, z, e: [b.p.e[0], -b.p.e[1]], a: (a1 - a0) / 2, v: (v1 - v0) / 2, top: b.top }; }); b.light = new RoomLight(b.key); b.open = false; b.ready = false; }
     this.boxes = this.blocks.flatMap(b => b.boxes); this.dry = [...this.blocks.flatMap(b => { const S = b.homes[0].S, top = Math.max(b.top, S?.under ? S.up + S.hi2 + .06 : -1e3); return b.boxes.map(q => ({ ...q, top })); }), ...world.roofed]; // where no branch may reach in
     for (const d of world.doors) { let near = 1e9; for (const b of this.blocks) { const k = this.dist(b, d.x, d.z); if (k < near) { near = k; d.block = b; } } for (const o of d.parts) d.block.shut.take(o); d.parts = null; }
@@ -19,8 +24,13 @@ export class Homes {
   glow(b) { b.lit.lamp.emissiveIntensity = this.night ? 1.5 : 0; b.lit.lampOn.emissiveIntensity = this.night ? 1.5 : 1.1; if (!LITE) b.light.load(); }
   // Builds the next room set of a block; true once all are there.
   build(b) { if (!b.lit) { b.lit = b.light.mats(this.base); b.lit.pane = this.mats.pane; b.group = new THREE.Group(); b.group.visible = false; this.model.add(b.group); b.rooms = []; this.glow(b); }
-    const h = b.homes[b.rooms.length]; if (!h) return true; const out = { walls: [], floors: [] }, r = h.build(out); r.world.mats = b.lit; const G = r.world.build(); if (!h.solid) { h.solid = true; this.addWalls(out.walls); }
-    const m = { G, c: h.c, items: r.items, lamps: r.lamps, glass: [], furn: null }; h.lamps = r.lamps; for (const q of r.mirrors) { if (LITE) { G.add(this.dull(b, q)); continue; } const k = new Reflector(new THREE.PlaneGeometry(q.w, q.h), { textureWidth: 512, textureHeight: 512, color: 0x868a8a, clipBias: .003 }); k.position.copy(q.p); k.rotation.y = Math.atan2(q.f.x, q.f.z); k.camera.layers.set(MIRROR); k.name = 'mirror'; k.visible = false; G.add(k); m.glass.push(k); } G.traverse(o => { if (o.name !== 'mirror') o.layers.enable(MIRROR); }); b.group.add(G); b.rooms.push(m); return b.rooms.length === b.homes.length; }
+    const h = b.homes[b.rooms.length]; if (!h) return true; const out = { walls: [], floors: [] }, r = h.build(out), soles = this.soles(r.world); r.world.mats = b.lit; const G = r.world.build(); if (!h.solid) { h.solid = true; this.addWalls(out.walls); }
+    const m = { G, c: h.c, items: r.items, lamps: r.lamps, tops: r.tops, soles, glass: [], furn: null }; r.items.forEach((it, j) => { it.id = `${b.key}|${b.rooms.length}|${j}`; it.out = this.taken.has(it.id); }); m.pick = r.items.filter(it => PICK[it[0]]).map(it => { const [k, x, y, z, a, s] = it, F = MODELS[k]; return { it, c: new THREE.Vector3(x, y + F[4] * s / 2, z), h: new THREE.Vector3(F[3], F[4], F[5]).multiplyScalar(s / 2), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a) }; });
+    if (r.shutter) { const H = this.hatch; Object.assign(H, r.shutter(b.lit), { block: b, shown: -1 }); H.group.matrixAutoUpdate = false; b.group.add(H.group); }
+    h.lamps = r.lamps; for (const q of r.mirrors) { if (LITE) { G.add(this.dull(b, q)); continue; } const k = new Reflector(new THREE.PlaneGeometry(q.w, q.h), { textureWidth: 512, textureHeight: 512, color: 0x868a8a, clipBias: .003 }); k.position.copy(q.p); k.rotation.y = Math.atan2(q.f.x, q.f.z); k.camera.layers.set(MIRROR); k.name = 'mirror'; k.visible = false; G.add(k); m.glass.push(k); } G.traverse(o => { if (o.name !== 'mirror') o.layers.enable(MIRROR); }); b.group.add(G); b.rooms.push(m); return b.rooms.length === b.homes.length; }
+  // The floors of a room: level pieces of floor covering, for the sound of steps.
+  soles(w) { const out = []; for (const b of w.b.values()) if (/^(carpet|patt|vinyl|stud|tile)$/.test(b.mat)) for (let i = 0; i < b.p.length; i += 9) if (b.n[i + 1] > .9) { const p = b.p; out.push([/carpet|patt/.test(b.mat) ? 'carpet' : 'floor', p[i], p[i + 2], p[i + 3], p[i + 5], p[i + 6], p[i + 8], p[i + 1]]); } return out; }
+  sole(x, y, z) { let best = null, h = .3; for (const b of this.blocks) if (b.rooms && this.dist(b, x, z) < .3) for (const m of b.rooms) for (const [k, ax, az, bx, bz, cx, cz, Y] of m.soles) { const d = Math.abs(Y - y); if (d >= h) continue; const s = (bx - ax) * (z - az) - (bz - az) * (x - ax), t = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), u = (ax - cx) * (z - cz) - (az - cz) * (x - cx); if (s >= 0 && t >= 0 && u >= 0 || s <= 0 && t <= 0 && u <= 0) { h = d; best = k; } } return best; }
   // In a headset mirrors only shine: a true one would draw the room twice more.
   dull(b, q) { const g = new THREE.PlaneGeometry(q.w, q.h).toNonIndexed().rotateY(Math.atan2(q.f.x, q.f.z)).translate(q.p.x, q.p.y, q.p.z), a = g.attributes, m = new THREE.Mesh(weld({ p: a.position.array, n: a.normal.array, u: a.uv.array, c: new Array(a.position.count * 3).fill(.8) }), b.lit.metal); m.castShadow = false; m.receiveShadow = true; m.name = 'metal'; return m; }
   // For a headset: every room is built before you go in, and each building part becomes one mesh per material.
@@ -35,7 +45,7 @@ export class Homes {
       for (const m of b.rooms) { if (b.d > OPEN && !m.furn) continue; const d = m.c.distanceTo(p); if (m.furn) { m.furn.visible = d < FURN * this.reach; if (d > OPEN + 8) this.clear(b, m); } else if (d < FURN && d < close) { close = d; want = [b, m]; } } }
     if (load && !(this.busy > performance.now())) { this.busy = performance.now() + 250; load.light.load(); } if (want) this.stock(...want); this.work(); if (this.tick % 10 === 1) this.cuts(p); }
   furnish(b, m) { m.furn = furnish(m.items, b.lit.furn); m.furn.layers.enable(MIRROR); m.G.add(m.furn); }
-  drop(b) { b.group.traverse(o => { o.geometry?.dispose(); if (o.name === 'mirror') o.dispose(); }); this.model.remove(b.group); for (const [k, m] of Object.entries(b.lit)) if (k !== 'pane') m.dispose(); b.light.drop(); b.light = new RoomLight(b.key); b.group = b.lit = b.rooms = null; b.ready = b.open = false; b.shut.group.visible = true; }
+  drop(b) { if (this.hatch.block === b) this.hatch.group = null; b.group.traverse(o => { o.geometry?.dispose(); if (o.name === 'mirror') o.dispose(); }); this.model.remove(b.group); for (const [k, m] of Object.entries(b.lit)) if (k !== 'pane') m.dispose(); b.light.drop(); b.light = new RoomLight(b.key); b.group = b.lit = b.rooms = null; b.ready = b.open = false; b.shut.group.visible = true; }
   // Walls right in front of the walker must be there at once.
   need(x, z) { for (const b of this.blocks) if (!b.ready && this.dist(b, x, z) < NOW) { while (!this.build(b)); b.ready = true; } }
   update(p, inside, gain) { this.tick++; if (LITE) return this.near(p, inside, gain); let next = null, near = BUILD; for (const b of this.blocks) { b.d = this.dist(b, p.x, p.z) + Math.max(0, p.y - b.top) * .7; if (!b.ready && b.d < near) { near = b.d; next = b; } }

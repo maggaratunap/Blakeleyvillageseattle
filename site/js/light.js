@@ -5,7 +5,7 @@ import { ROOM } from '../data/room.js';
 import { manager } from './kit.js';
 import { blend } from './mix.js';
 import { sunHours } from './clock.js';
-import { WX, WXHEAD, WXBODY } from './weather.js';
+import { WX, WXHEAD, WXBODY, PUDDLE } from './weather.js';
 import { LITE, lighten } from './lite.js';
 const [NX, NY, NZ] = GI.n, COLS = 8, U = { giV: { value: null }, giB: { value: null }, giO: { value: new THREE.Vector4(...GI.o, GI.c) }, giN: { value: new THREE.Vector3(...GI.n) }, giK: { value: 1 }, giS: { value: new THREE.Vector3() } };
 const pixels = src => new Promise((ok, no) => { const im = new Image(); manager.itemStart(src); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); ok(x.getImageData(0, 0, im.width, im.height).data); manager.itemEnd(src); }; im.onerror = () => { manager.itemEnd(src); no(new Error(src)); }; im.src = src; });
@@ -49,7 +49,7 @@ const LBODY = `#if defined(USE_ENVMAP) && defined(RE_IndirectDiffuse)
   #endif
 }
 #endif`;
-export function lit(root, more = []) { const done = new Set(), all = [...more]; root.traverse(o => all.push(...[].concat(o.material || []))); for (const m of all) { if (!m.isMeshStandardMaterial || done.has(m) || m.userData.room) continue; done.add(m); const f = m.onBeforeCompile, key = 'gi' + (LITE && m.roughness < .2 ? 'M' : '') + m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { f.call(m, s, r); Object.assign(s.uniforms, U, WX); s.fragmentShader = HEAD + WXHEAD + s.fragmentShader.replace('#include <lights_physical_fragment>', WXBODY).replace('#include <lights_fragment_maps>', LITE ? LBODY : BODY); if (LITE) { if (m.roughness < .2) s.fragmentShader = '#define MIRROR\n' + s.fragmentShader; lighten(s); } }; m.customProgramCacheKey = () => key; } }
+export function lit(root, more = []) { const done = new Set(), all = [...more]; root.traverse(o => all.push(...[].concat(o.material || []))); for (const m of all) { if (!m.isMeshStandardMaterial || done.has(m) || m.userData.room) continue; done.add(m); const f = m.onBeforeCompile, key = 'gi' + (LITE && m.roughness < .2 ? 'M' : '') + m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { f.call(m, s, r); Object.assign(s.uniforms, U, WX); s.fragmentShader = HEAD + WXHEAD + s.fragmentShader.replace('#include <lights_physical_fragment>', WXBODY).replace('#include <lights_fragment_maps>', (LITE ? LBODY : BODY) + PUDDLE); if (LITE) { if (m.roughness < .2) s.fragmentShader = '#define MIRROR\n' + s.fragmentShader; lighten(s); } }; m.customProgramCacheKey = () => key; } }
 
 // Rooms have their own, finer light (rooms.py): 16 cm cells that follow each building, holding daylight, bounced light and lamps. One set of pictures per building part and time of day.
 const LIFT = 2; // rooms are shown brighter against the sun patches than a camera would, closer to how the eye sees them

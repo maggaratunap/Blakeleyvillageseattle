@@ -1,0 +1,2 @@
+// Written by sound2.py: where each call begins in sound/calls.mp3 and how long it lasts; the footsteps in sound/steps.mp3.
+export const CALLS = {"crow": [[0.1, 0.53], [0.78, 0.68], [1.61, 0.75], [2.51, 1.0], [3.66, 1.25], [5.06, 1.8], [7.01, 1.8], [8.96, 1.3], [10.41, 0.55], [11.11, 1.5]], "gull": [[12.76, 1.1], [14.01, 1.1], [15.26, 2.1], [17.51, 2.6], [20.26, 3.5], [23.91, 3.05], [27.11, 2.65], [29.91, 2.3]]}, STEPS = {"n": 8, "slot": 0.55, "lead": 0.05, "order": ["concrete", "asphalt", "grass", "bark", "deck", "stairs", "carpet", "floor", "snow"]};

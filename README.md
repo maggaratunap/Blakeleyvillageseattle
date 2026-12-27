@@ -7,10 +7,10 @@ A walkable 3D model of Blakeley Village, 4747 30th Ave NE, Seattle, as it stood 
 
 ## Controls
 
-- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds); `[` and `]` change the hour.
-- **Phone:** the stick to move, drag to look, the Settings button for the rest.
-- **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you. Tap the band on the left wrist for the menu. Tap the watch on the right wrist to change the hour, or pinch its rim and turn it.
-- **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn, X for the menu (point at it with the right controller and press the trigger), A and B to change the hour.
+- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds); `[` and `]` change the hour. E picks up what the yellow dot marks, puts it down again, and works the kitchen shutter; a click throws.
+- **Phone:** the stick to move, drag to look, the Settings button for the rest. Tap small things to pick them up.
+- **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you. Tap the band on the left wrist for the menu. Tap the watch on the right wrist to change the hour, or pinch its rim and turn it. Pinch a small thing to pick it up, open the fingers to let go or throw; the right hand also fetches what it points at.
+- **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn, the grips to pick things up, X for the menu (point at it with the right controller and press the trigger), A and B to change the hour.
 
 From more than about 8 meters away the rooms are not drawn. Each window then shows one small picture of its own room, with the distance of everything in it, so the room still shifts as you walk past (`site/js/peep.js`, and `lookin()` in `kit.js`). The pictures are taken in the browser, nearest window first, and again when the hour, weather or furniture changes.
 
@@ -22,6 +22,10 @@ VR needs an `https` address.
 
 `site/js/clock.js` works out where the sun stands over Seattle for each hour of four days: April 13, June 21, October 20 and December 21. `tools/gi.py` (outdoors) and `tools/rooms.py` (rooms) bake the light that bounces off walls, ground and furniture for each of their 48 daylight hours, and apart from that for the sky and the lamps. The page mixes these for the hour and the weather (`mix.js`). Sun shadows are drawn once per hour and kept (`shade.js`).
 
+## Things that move
+
+`grab.js` lets you pick up, carry and throw the small things in the homes and three balls outside (`balls.js`), and moves the kitchen shutter of the community center. `aloft.js` has the crows (fall), the gulls (spring and summer) and the airliner with its contrail. `steady.js` calms the headset's hand tracking where one hand hides the other. `sound.js` plays the ambience, the calls and a footstep for each kind of ground.
+
 ## Trees and surroundings
 
 `grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them.
@@ -32,7 +36,7 @@ VR needs an `https` address.
 - Maps: © OpenStreetMap contributors, ODbL.
 - Surfaces and clouds: Poly Haven, CC0. Furniture: Mint, CC0.
 - Parked cars: [OpenX Assets](https://github.com/vevalabs/openx-assets) by Dogan Ulus, after models by [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky), [Armored Wave](https://sketchfab.com/armoredwave), [razor24](https://sketchfab.com/razor24) and [wintrez](https://sketchfab.com/wintrez), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: hidden parts removed, simplified, recoloured, plain plates (`tools/carsource.py`, `carseen.py`, `carpack.py`, `carlod.mjs`).
-- Sounds from Freesound, both CC0: [children in a playground](https://freesound.org/s/242920/) by acollier123, [crowd chatter](https://freesound.org/s/608996/) by Psykophobia.
+- Sounds from Freesound, all CC0 (`tools/sound.py`, `tools/sound2.py`): [children in a playground by acollier123](https://freesound.org/s/242920/), [crowd chatter by Psykophobia](https://freesound.org/s/608996/), [day by conleec](https://freesound.org/s/149936/), [night by Federico_Casazza](https://freesound.org/s/539817/), [rain by ericnorcross81](https://freesound.org/s/573220/), [crow by qubodup](https://freesound.org/s/182090/), [crows by TRP](https://freesound.org/s/616975/), [crow by mudflea2](https://freesound.org/s/708181/), [gulls by kyles](https://freesound.org/s/637813/), [gulls by genghisattenborough](https://freesound.org/s/744592/), [airliner by CHallSmith](https://freesound.org/s/870469/), [concrete by JohnsonBrandEditing](https://freesound.org/s/244310/), [asphalt by tonu.muzic](https://freesound.org/s/877222/), [grass by ChloePieterse](https://freesound.org/s/764531/), [bark by pawsound](https://freesound.org/s/154849/), [wooden deck by PMarcy](https://freesound.org/s/399309/), [wooden stairs by RutgerMuller](https://freesound.org/s/51151/), [carpet by LewisEmmott5](https://freesound.org/s/732573/), [hard floor by SpliceSound](https://freesound.org/s/170506/), [snow by lwdickens](https://freesound.org/s/263490/).
 - Hand and controller shapes: WebXR Input Profiles, MIT (`site/vr/LICENSE.md`).
 
 What is measured, what follows photos and what is a guess is listed on the start page.

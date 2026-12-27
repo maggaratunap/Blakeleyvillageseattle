@@ -1,18 +1,20 @@
 // Rain, snow and falling leaves. A picture of the village from straight above, holding only heights, tells which spots are under a roof.
 import * as THREE from 'three';
 import { pixel, wind } from './kit.js';
+import { LITE } from './lite.js';
 const X0 = -90, Z0 = -100, SX = 230, SZ = 220;
 export const WX = { wet: { value: 0 }, snow: { value: 0 }, topT: { value: null }, topO: { value: new THREE.Vector4(X0, Z0, 1 / SX, 1 / SZ) }, wxT: wind };
 export const WXHEAD = 'uniform float wet, snow, wxT; uniform sampler2D topT; uniform vec4 topO; float wh(vec2 p){ return fract(sin(dot(p,vec2(41.7,289.3)))*45758.5); } float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+1.),f.x),f.y); }\n';
 // Wet surfaces turn darker and shinier, paving gets puddles, snow lies on whatever faces up in the open.
-export const WXBODY = `if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, gX=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz), nX=normalize((vec4(normal,0.)*viewMatrix).xyz); vec2 tq=(pX.xz-topO.xy)*topO.zw; float inside=step(0.,min(min(tq.x,tq.y),1.-max(tq.x,tq.y)));
+export const WXBODY = `float pudM=0.; if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, gX=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz), nX=normalize((vec4(normal,0.)*viewMatrix).xyz); vec2 tq=(pX.xz-topO.xy)*topO.zw; float inside=step(0.,min(min(tq.x,tq.y),1.-max(tq.x,tq.y)));
   float off=(wn(pX.xz*7.)-.5)*.3, open=mix(1.,smoothstep(.5,.2,texture2D(topT,tq+off*topO.zw).r-pX.y),inside);
   #ifdef CAR
   open*=1.-vSurf.w;
   #endif
   if(wet>0.){ float w=wet*open, up=smoothstep(.15,.85,gX.y); diffuseColor.rgb*=1.-w*mix(.18,.52,up); roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.55),w*up);
     #ifdef PAVE
-    { float pd=smoothstep(.60,.70,wn(pX.xz*.33+7.)*.65+wn(pX.xz*1.4)*.35)*PAVE*w; roughnessFactor=mix(roughnessFactor,.04,pd); diffuseColor.rgb*=1.-.35*pd; vec2 c=floor(pX.xz*3.2), f=fract(pX.xz*3.2)-.5; float ph=fract(wxT*1.4+wh(c)), rr=length(f), ring=sin((rr-ph*.45)*70.)*smoothstep(.06,.0,abs(rr-ph*.45))*(1.-ph); vec3 fl=(viewMatrix*vec4(normalize(vec3(f.x/max(rr,.01)*ring*.25,1.,f.y/max(rr,.01)*ring*.25)),0.)).xyz; normal=normalize(mix(normal,fl,pd)); }
+    { float pn=wn(pX.xz*.37+7.)*.52+wn(pX.xz*1.1)*.33+wn(pX.xz*3.7)*.15, flat_=smoothstep(.985,.997,gX.y), k=PAVE*w*flat_, pd=smoothstep(.632,.648,pn)*smoothstep(.45,.6,k), rim=smoothstep(.53,.635,pn)*k; pudM=pd; diffuseColor.rgb*=1.-.28*rim-.30*pd; roughnessFactor=mix(mix(roughnessFactor,.32,rim*.8),.03,pd);
+      vec2 c=floor(pX.xz*3.2), f=fract(pX.xz*3.2)-.5; float ph=fract(wxT*1.4+wh(c)), rr=length(f), ring=sin((rr-ph*.45)*70.)*smoothstep(.06,.0,abs(rr-ph*.45))*(1.-ph)*.2, near=smoothstep(22.,7.,length(vViewPosition)); vec2 sway=vec2(wn(pX.xz*9.+wxT*1.3),wn(pX.xz*9.+40.-wxT*1.1))-.5; vec3 fl=(viewMatrix*vec4(normalize(vec3(f.x/max(rr,.01)*ring*near+sway.x*.018,1.,f.y/max(rr,.01)*ring*near+sway.y*.018)),0.)).xyz; normal=normalize(mix(normal,fl,pd)); }
     #endif
   }
   if(snow>0.){ float keep=1.; 
@@ -26,6 +28,13 @@ export const WXBODY = `if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosit
     normal=normalize(mix(normal,nonPerturbedNormal,s*.7)); }
 }
 #include <lights_physical_fragment>`;
+// Puddles mirror the sky, and the buildings: the mirrored ray is followed over the picture of heights until it runs into something. The trees are not in that picture; an uneven dark line above the horizon stands for them.
+export const PUDDLE = `
+#ifdef PAVE
+if(pudM>.01){ vec3 pW=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); rW.y=max(rW.y,.02); float s=.5, was=0., hit=0.; for(int i=0;i<${LITE ? 8 : 13};i++){ vec3 a=pW+rW*s; if(texture2D(topT,(a.xz-topO.xy)*topO.zw).r>a.y+.15){ hit=1.; break; } was=s; s*=${LITE ? 1.75 : 1.4}; }
+  float wall=hit*smoothstep(60.,30.,s); radiance=mix(radiance,mix(giS*mix(vec3(.30,.315,.28),vec3(1.1),smoothstep(-.03,.07,rW.y-.16-.26*wn(vec2(atan(rW.x,rW.z)*7.+pW.x*.05,3.))-.08*wn(vec2(atan(rW.x,rW.z)*38.,9.)))),giS*vec3(.20,.195,.19),wall)*1.15,pudM); }
+#endif
+`;
 const HGT = `uniform sampler2D topT; uniform vec4 topO; float roof(vec2 p){ vec2 q=(p-topO.xy)*topO.zw; return min(min(q.x,q.y),1.-max(q.x,q.y))<0.?-50.:textureLod(topT,q,0.).r; }\n`, OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 const seeds = n => { const a = new Float32Array(n * 4); let s = 12345; for (let i = 0; i < a.length; i++) a[i] = (s = s * 16807 % 2147483647) / 2147483647; return new THREE.InstancedBufferAttribute(a, 4); };
 function flock(n, more, mat) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('r', seeds(n)); for (const k in more) g.setAttribute(k, more[k]); g.instanceCount = n; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; m.renderOrder = 5; return m; }
