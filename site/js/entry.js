@@ -1,12 +1,12 @@
 // The way in from 30th Avenue NE, after street photos of July 2021: the Gilman Building beside the drive, the two name signs, the fence and the painted line.
-import { Pen, groundAt, decal } from './kit.js';
+import { Pen, groundAt, decal, pen2d } from './kit.js';
 
 const BLOCK = '#b3a78e', JOINT = '#a0957e', FRAME = '#e6e6e1', GLASS = '#26333d', at = (w, x, y, th) => new Pen(w, [x, y], [Math.cos(th), Math.sin(th)], [Math.sin(th), -Math.cos(th)]);
 export const GILMAN = 220911632;
 
 // A window of n panes side by side and m above each other, set into a white frame.
 function window_(q, x0, x1, y0, y1, n, m = 1) { q.poly('glass', GLASS, [[x0, y0, .03], [x1, y0, .03], [x1, y1, .03], [x0, y1, .03]], [0, 0, 1]); const T = .035; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; q.box('paint', FRAME, x - T, x + T, y0 - T, y1 + T, 0, .07); } for (let i = 0; i <= m; i++) { const y = y0 + (y1 - y0) * i / m; q.box('paint', FRAME, x0, x1, y - T, y + T, 0, .07); } q.box('concrete', BLOCK, x0 - .1, x1 + .1, y0 - .14, y0 - .04, 0, .1); }
-function text(q, w, h, a, y, f, n, draw, px = 512) { const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w); const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; draw(x, c.width, c.height); decal(q, c, w, h, a, y, f, n); }
+function text(q, w, h, a, y, f, n, draw, px = 512) { const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w); const x = pen2d(c); x.textAlign = 'center'; x.textBaseline = 'middle'; draw(x, c.width, c.height); decal(q, c, w, h, a, y, f, n); }
 
 // Tan concrete block, a flat roof with a metal edge; the tower with the tall window stands out toward the street. fp runs counterclockwise.
 export function gilman(w, fp, y, lo) {

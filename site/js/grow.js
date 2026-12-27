@@ -35,10 +35,12 @@ export class Tubes {
 export class Ribbons {
   constructor() { this.p = []; this.n = []; this.s = []; this.r = []; this.ix = []; this.k = []; this.rows = []; }
   add(P, R, all) { const rank = all === true ? -1 : (this.rows.length * .618034) % 1, from = this.ix.length; const at = this.p.length / 3; for (let i = 0; i < P.length; i++) { const T = P[Math.min(P.length - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize(); for (const s of [-1, 1]) { this.p.push(P[i].x, P[i].y, P[i].z); this.n.push(T.x, T.y, T.z); this.s.push(s); this.r.push(R[i]); this.k.push(rank); } } for (let i = 0; i + 1 < P.length; i++) { const a = at + i * 2; this.ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } this.rows.push([rank, from, this.ix.length]); }
-  geo() { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['side', this.s, 1], ['thick', this.r, 1], ['rank', this.k, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); this.rows.sort((a, b) => a[0] - b[0]); g.setIndex(this.rows.flatMap(([, a, b]) => this.ix.slice(a, b))); return g; }
+  geo() { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['side', this.s, 1], ['thick', this.r, 1], ['rank', this.k, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setAttribute('dim', new THREE.Float32BufferAttribute(new Float32Array(this.r.length).fill(1), 1)); this.rows.sort((a, b) => a[0] - b[0]); g.setIndex(this.rows.flatMap(([, a, b]) => this.ix.slice(a, b))); return g; }
   // The same twigs with only the first share of them drawn; the shader lets the others fade out with distance.
   share(g, f) { const s = new THREE.BufferGeometry(); for (const k in g.attributes) s.setAttribute(k, g.attributes[k]); s.setIndex(g.index); let n = 0; for (const [r, a, b] of this.rows) if (r <= f) n += b - a; s.setDrawRange(0, n); return s; }
 }
+// Wood deep inside a crown sees less sky than wood at its edge. Worked out once per kind of tree, for limbs and twigs alike.
+function inside(g, h, r) { const p = g.attributes.position, c = g.attributes.color, d = g.attributes.dim; for (let i = 0; i < p.count; i++) { const y = p.getY(i), q = Math.hypot(p.getX(i) / r, (y - h * .56) / (h * .48), p.getZ(i) / r), low = Math.min(1, Math.max(0, (y / h - .1) / .25)), k = 1 - .36 * low * (1 - Math.min(1, q) ** 2); if (d) d.setX(i, k); else c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } }
 export function grow(kind, fine = 4) { // fine: deepest level that is drawn
   const K = KINDS[kind], [SEG, SIDES] = fine > 3 ? NEAR : FAR, wood = new Tubes(), twig = new Tubes(), hair = new Ribbons(), woodLow = new Tubes(), twigLow = new Ribbons(), woodFar = new Tubes(), twigFar = new Ribbons(), few = l => l.filter((_, i) => i === l.length - 1 || i % 3 === 0), tips = [], shoots = [], boughs = [], UP = V(0, 1, 0);
   const branch = (P0, D0, L, R, lv) => {
@@ -56,5 +58,6 @@ export function grow(kind, fine = 4) { // fine: deepest level that is drawn
   branch(V(0, 0, 0), V(range(-.03, .03), 1, range(-.03, .03)).normalize(), K.trunk, K.R, 0);
   const g = wood.geo(), f = twig.p.length ? twig.geo() : null, hr = hair.geo(), box = new THREE.Box3().setFromBufferAttribute(hr.attributes.position), h = box.max.y, rs = tips.map(t => Math.hypot(t[0], t[2])).sort((a, b) => a - b), r = rs[Math.floor(rs.length * .93)]; g.computeBoundingSphere(); f?.computeBoundingSphere(); hr.computeBoundingSphere();
   hr.userData.low = [[.5, 37, 74], [.25, 74, 147], [.13, 147, 250], [.075, 250, 500], [.04, 500, 1e9]].map(([f, from, to]) => ({ geo: hair.share(hr, f), from, to })); g.userData.low = [{ geo: woodFar.geo(), from: 147, to: 1e9 }]; if (fine > 3) { g.userData.low.unshift({ geo: woodLow.geo(), from: 30, to: 147 }); f.userData.low = [{ geo: twigLow.geo(), from: 30, to: 147, ribbon: 1, tint: .85 }, { geo: twigFar.geo(), from: 147, to: 1e9, ribbon: 1, tint: .85 }]; }
+  for (const q of new Set([g, f, hr, ...[g, f].flatMap(q => q?.userData.low?.map(l => l.geo) || [])])) if (q) inside(q, h, r);
   return { wood: g, twigs: f, hair: hr, tips, shoots, boughs, h, r };
 }

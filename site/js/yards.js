@@ -1,7 +1,7 @@
 // Garbage bin yards beside the parking lots: low walls of lap siding with a flat cap, open to the lot, with steel dumpsters and wheeled carts inside.
 // Where they stand and how high they are comes from the 2021 scan; shape and colours follow street photos.
 import * as THREE from 'three';
-import { Pen, groundAt } from './kit.js';
+import { Pen, groundAt, decal, pen2d } from './kit.js';
 
 const at = (w, x, y, th) => new Pen(w, [x, y], [Math.cos(th), Math.sin(th)], [-Math.sin(th), Math.cos(th)]);
 const BLUE = '#1f55c4', GRAY = '#4a5056', LID = '#24272b';
@@ -36,7 +36,12 @@ export function yards(w) { const y = (p, a, f) => groundAt(...p.xz(a, f)), D = (
   { const p = at(w, 110.4, -86.9, -.56); yard(p, -2.15, 2.15, -1.3, 1.15, 'f1', { cap: '#7f857c' }); D(p, -1.05, -.35, GRAY, 0); D(p, 1.05, -.35, BLUE, .04); C(p, 2.6, .2, '#1f2123', .2); }
   // south of the zebra crossing, across the drive from building G
   { const p = at(w, 22.25, -21.45, 1.06); yard(p, -1.75, 1.85, -1.85, 1.75, 'a0'); D(p, .6, .9, BLUE, Math.PI); D(p, .5, -.75, GRAY, 0); C(p, -2.1, 1.35, '#1f2123', 1.4); C(p, -2.1, -1.3, '#1f2123', 1.7);
-    const s = at(w, 20.0, -18.55, 1.06 + Math.PI / 2), g = y(s, 0, 0), oct = (r, f, c, n) => s.poly('paint', c, Array.from({ length: 8 }, (_, i) => { const t = (i + .5) * Math.PI / 4; return [Math.cos(t) * r, g + 2.32 + Math.sin(t) * r, f]; }), [0, 0, n]);
-    s.box('timber', '#dcdad2', -.05, .05, g - .2, g + 2.75, -.05, .05); oct(.40, .056, '#f0efeb', 1); oct(.375, .060, '#b3211f', 1); oct(.40, .054, '#a9adab', -1); { const L = { S: [[0, 4, 3, 5], [0, 2, 1, 3], [0, 0, 3, 1], [0, 3, 1, 4], [2, 1, 3, 2]], T: [[0, 4, 3, 5], [1, 0, 2, 4]], O: [[0, 0, 1, 5], [2, 0, 3, 5], [1, 4, 2, 5], [1, 0, 2, 1]], P: [[0, 0, 1, 5], [1, 4, 3, 5], [1, 2, 3, 3], [2, 3, 3, 4]] }, u = .041; [...'STOP'].forEach((c, i) => { for (const [x0, y0, x1, y1] of L[c]) { const X = .29 - i * .152; s.poly('paint', '#f0efeb', [[X - x0 * u, g + 2.22 + y0 * u, .064], [X - x1 * u, g + 2.22 + y0 * u, .064], [X - x1 * u, g + 2.22 + y1 * u, .064], [X - x0 * u, g + 2.22 + y1 * u, .064]], [0, 0, 1]); } }); }
-    s.box('paint', '#d9a92c', -.23, .23, g + 1.32, g + 1.86, .052, .062); for (const [x, k] of [[-.09, 1], [.09, .82]]) { const r = (x0, x1, y0, y1) => s.box('paint', '#2b2416', x + x0 * k, x + x1 * k, g + 1.38 + y0 * k, g + 1.38 + y1 * k, .062, .066); r(-.045, -.012, 0, .17); r(.02, .055, .02, .17); r(-.05, .05, .16, .31); r(-.1, -.05, .2, .24); r(.05, .1, .26, .3); r(-.032, .032, .33, .4); } w.posts.push([...s.xz(0, 0), .12]); }
+stop(at(w, 21.05, -18.75, 1.06 + Math.PI / 2)); stop(at(w, 13.35, -10.7, 3.665)); }
 }
+
+// Stop sign over a yellow "crosswalk, children at play" plate on a white wooden post (photo).
+let face; function stop(p) {
+  if (!face) { face = document.createElement('canvas'); face.width = 256; face.height = 512; const x = pen2d(face), oct = (r, c) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 8; i++) { const t = (i + .5) * Math.PI / 4; x.lineTo(128 + Math.cos(t) * r, 128 + Math.sin(t) * r); } x.fill(); };
+    x.fillStyle = '#d6ab2e'; x.fillRect(82, 240, 92, 262); x.fillStyle = '#2b2416'; x.textAlign = 'center'; x.font = '800 15px Arial'; ['CROSSWALK', 'CHILDREN', 'AT', 'PLAY'].forEach((t, i) => x.fillText(t, 128, 292 + i * 56)); oct(126, '#efece6'); oct(118, '#a92420'); x.fillStyle = '#efece6'; x.font = '700 74px Overpass, "Arial Narrow", Arial'; x.save(); x.translate(128, 156); x.scale(.98, 1.12); x.fillText('STOP', 0, 0); x.restore(); }
+  const g = groundAt(...p.xz(0, 0)); p.box('timber', '#e6e3da', -.055, .055, g - .3, g + 2.95, -.055, .055); for (const [y0, y1] of [[.05, .22], [.5, .56], [.93, .97], [1.15, 1.18]]) p.box('timber', '#a79c88', -.056, .056, g + y0, g + y1, -.056, .056); p.poly('metal', '#9a9fa1', Array.from({ length: 8 }, (_, i) => { const t = (i + .5) * Math.PI / 4; return [Math.cos(t) * .375, g + 2.5 + Math.sin(t) * .375, .058]; }), [0, 0, -1]); decal(p, face, .76, 1.52, 0, g + 2.12, .062, p.f); w_post(p); }
+const w_post = p => p.w.posts.push([...p.xz(0, 0), .12]);
