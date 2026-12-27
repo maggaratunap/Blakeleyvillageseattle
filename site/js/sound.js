@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CALLS, STEPS } from '../data/calls.js';
 const f = new THREE.Vector3(), u = new THREE.Vector3(), p = new THREE.Vector3(), to = (a, v, t, k = .25) => a.setTargetAtTime(v, t, k), pick = l => l[Math.random() * l.length | 0], any = (a, b) => a + Math.random() * (b - a);
 // How loud: outside, inside; and what a wall lets through, in hertz.
-const LOUD = { kids: [.42, .13, 850], day: [.62, .13, 900], night: [.6, .1, 800], rain: [.8, .34, 1100], plane: [.75, .2, 420] }, CHAT = { hall: .36, out: .2 }, SEASON = { spring: 1, summer: 1, autumn: .5, winter: .3 }, OPEN = 16000;
+const LOUD = { kids: [.42, .13, 850], day: [.62, .13, 900], night: [.6, .1, 800], rain: [.8, .34, 1100], plane: [.75, .2, 420] }, CHAT = { hall: .36, out: .2 }, SEASON = { spring: 1, summer: 1, autumn: .9, winter: .8 }, OPEN = 16000;
 const FOOT = .5, CALL = .55, STRIDE = [.74, 1.2]; // metres from step to step, walking and running
 export class Sounds {
   constructor() { this.on = { kids: true, chat: true, nature: true, steps: true }; this.src = {}; this.one = {}; this.asked = {}; this.ctx = null; this.spots = { kids: [], chat: [] }; this.way = 0; this.last = null; this.wait = 6; this.foot = 0; this.calls = 0; }
