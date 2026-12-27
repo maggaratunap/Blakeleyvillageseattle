@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { night, pixel, fine, windowGlass, World, makeMaterials, scan, groundAt, image, manager, wind, EXT } from './kit.js';
 import { buildVillage } from './village.js';
+import { play } from './play.js';
 import { ground, neighbours, plants, cars, furniture, lawn, SEASON, LEAFY, WINTER } from './site.js';
 import { garden } from './garden.js';
 import { skyAt, loadLight, lightFor, lit } from './light.js';
@@ -44,7 +45,7 @@ const setSeason = season => setNow({ season }), OLD = { cloudy: ['cloudy', 13], 
 // 'noon', 'evening', 'cloudy' or season:weather:hour
 function setTime(k) { if (OLD[k]) return setNow({ weather: OLD[k][0], hour: OLD[k][1] }); const [season, weather, hour] = k.split(':'); return setNow({ season, weather, hour: +hour }); }
 const mats = makeMaterials(), world = new World(mats), model = new THREE.Group(); scene.add(model);
-buildVillage(world); neighbours(world); furniture(world); garden(world, model); plants(world, model); cars(world, model); model.add(world.build(), ground(world.pits));
+buildVillage(world); neighbours(world); furniture(world); play(world, model); garden(world, model); plants(world, model); cars(world, model); model.add(world.build(), ground(world.pits));
 // Rooms: built part by part as you come near (homes.js).
 const homes = new Homes(world, model, mats);
 const tufts = lawn(image('mask.png', false), world.pits); if (!touch) model.add(tufts);
@@ -147,7 +148,7 @@ const hall = homes.blocks.find(b => b.key === '641_0'); { const S = hall.homes[0
 // One spot at a time, the nearest first, so that a new hour never stops the picture for long. The finest twigs would not show.
 function reflectNext() { const i = todo.pop(), [x, z] = SPOTS[i], hide = [tufts, fx.rain, fx.drops, fx.flakes, ...(fx.fall ? [fx.fall] : [])], keep = hide.map(m => m.visible), fineTwigs = []; for (const m of hide) m.visible = false; shadows(spot.set(x, 5, z), false, false); cull.off(); cull.on = false; model.traverse(m => { if (m.name === 'hair' && m.visible) { m.visible = false; fineTwigs.push(m); } }); if (renderer.shadowMap.needsUpdate) shade.now.stamp = null;
   const old = probes[i], tone = renderer.toneMappingExposure; panes[i].envMap = null; probes[i] = pmrem.fromScene(scene, 0, .2, 1200, { size: 256, position: new THREE.Vector3(x, groundAt(x, z) + 2.4, z) }); panes[i].envMap = probes[i].texture; panes[i].envMapIntensity = 1.15; old?.dispose(); renderer.toneMappingExposure = tone; cull.on = true; for (const m of fineTwigs) m.visible = true; hide.forEach((m, k) => { m.visible = keep[k]; }); }
- fx.roofs(renderer, [...world.group.children.filter(m => !['pane', 'glass', 'hair', 'twig', 'leaf'].includes(m.name)), ...homes.blocks.flatMap(b => b.shut.group.children.filter(m => m.isMesh && m.name !== 'pane')), ...model.children.filter(m => m.name === 'ground').flatMap(g => g.children)]); fx.leaves(SEASON); now.id = ''; await setNow(); press('views', 'v', 'model'); press('move', 'm', 'walk'); press('paint', 'c', 0); [pl.x, pl.z] = push(pl.x, pl.z); pl.y = groundAt(pl.x, pl.z); overview(); ready = true; if (!shot) mirror(); $('go').disabled = false; document.querySelectorAll('[data-in]').forEach(b => b.disabled = false); $('go').textContent = 'Walk the village';
+ fx.roofs(renderer, [...world.group.children.filter(m => !['pane', 'glass', 'hair', 'twig', 'leaf'].includes(m.name)), ...homes.blocks.flatMap(b => b.shut.group.children.filter(m => m.isMesh && m.name !== 'pane')), ...model.children.filter(m => m.name === 'ground').flatMap(g => g.children), ...model.children.filter(m => m.name === 'play')]); fx.leaves(SEASON); now.id = ''; await setNow(); press('views', 'v', 'model'); press('move', 'm', 'walk'); press('paint', 'c', 0); [pl.x, pl.z] = push(pl.x, pl.z); pl.y = groundAt(pl.x, pl.z); overview(); ready = true; if (!shot) mirror(); $('go').disabled = false; document.querySelectorAll('[data-in]').forEach(b => b.disabled = false); $('go').textContent = 'Walk the village';
 navigator.xr?.isSessionSupported('immersive-vr').then(ok => { if (!ok) return; $('vr').hidden = $('vrbox').hidden = false; if (quest) { $('vr').style.background = '#ffc73a'; $('go').style.background = '#fff'; } $('vr').addEventListener('click', enterVR); $('turning').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { turning(b.dataset.r); } }); }).catch(() => { });
 window.level = { now, setNow, settings, sounds, shade, fx, sun, lightAt, vr, enterVR, vrFrame, rig, cull, support, inG, homes, mirror, setSeason, pl, camera, scene, world, model, draw, setTime, setView, setMode, place, overview, step, keys, push, indoors, cloud, renderer, start, set orbit(v) { orbit = v; } };
 if (!shot) requestAnimationFrame(frame);

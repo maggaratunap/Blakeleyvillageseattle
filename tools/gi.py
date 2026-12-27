@@ -7,13 +7,13 @@ from planes import ground
 C=.5; X0,Y0,Z0=-80.,-4.5,-76.; NX,NY,NZ=424,48,368; T0=time.time(); lap=lambda s:print(f'{time.time()-T0:5.1f}s {s}',flush=True)
 S=json.load(open('scene.json')); J=json.load(open('gi.json')); T=np.fromfile('gi.f32','f4').reshape(-1,13); lin=lambda a:np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4)
 def tex(n): return lin(cv2.imread(f'site/tex/{n}_c.jpg')[...,::-1]/255.).mean((0,1))
-MT=np.array([tex('siding'),[1]*3,[.25]*3,tex('concrete'),tex('brick'),tex('plaster'),[.6]*3,tex('shingle'),[1]*3])
+MT=np.array([tex('siding'),[1]*3,[.25]*3,tex('concrete'),tex('brick'),tex('plaster'),[.6]*3,tex('shingle'),[1]*3,[1]*3])
 @njit(cache=True)
-def vox(T,col,A,N,K,nx,ny,nz):
+def vox(T,col,wt,A,N,K,nx,ny,nz):
     for i in range(T.shape[0]):
         a=T[i,0:3];b=T[i,3:6]-a;c=T[i,6:9]-a;n=np.cross(b,c);ar=np.sqrt((n*n).sum())/2
         if ar<1e-5: continue
-        n=n/(2*ar);u=max(np.sqrt((b*b).sum()),np.sqrt((c*c).sum()));m=int(max(1,np.ceil(u/.17)));w=ar/(m*m)
+        n=n/(2*ar);ar*=wt[i];u=max(np.sqrt((b*b).sum()),np.sqrt((c*c).sum()));m=int(max(1,np.ceil(u/.17)));w=ar/(m*m)
         for p in range(m):
             for q in range(m-p):
                 for f in range(2 if q<m-p-1 else 1):
@@ -21,7 +21,7 @@ def vox(T,col,A,N,K,nx,ny,nz):
                     if 0<=x<nx and 0<=y<ny and 0<=z<nz:
                         A[z,y,x]+=w;K[z,y,x]+=col[i]*w; g=1. if (N[z,y,x]*n).sum()>=0 else -1.;N[z,y,x]+=n*w*g
 A=np.zeros((NZ,NY,NX),'f4');N=np.zeros((NZ,NY,NX,3),'f4');K=np.zeros((NZ,NY,NX,3),'f4')
-col=(T[:,9:12]*MT[T[:,12].astype(int)]).astype('f4');vox(T[:,:9],col,A,N,K,NX,NY,NZ);K/=np.maximum(A,1e-6)[...,None];al=np.clip(1.5*A/C**2,0,1);lap('walls')
+col=(T[:,9:12]*MT[T[:,12].astype(int)]).astype('f4');vox(T[:,:9],col,np.where(T[:,12]==9,.35,1.).astype('f4'),A,N,K,NX,NY,NZ);K/=np.maximum(A,1e-6)[...,None];al=np.clip(1.5*A/C**2,0,1);lap('walls')
 # ground: solid below the surface, coloured by the plan; stair pits stay open
 m=cv2.imread('site/tex/mask.png')[...,::-1]/255.;x0,y0,x1,y1=S['ext'];xs=X0+C*(np.arange(NX)+.5);zs=Z0+C*(np.arange(NZ)+.5);XX,ZZ=np.meshgrid(xs,zs);h=ground(XX.ravel(),-ZZ.ravel()).reshape(XX.shape)-12
 u=((XX-x0)/(x1-x0)*m.shape[1]).astype(int).clip(0,m.shape[1]-1);v=((y1+ZZ)/(y1-y0)*m.shape[0]).astype(int).clip(0,m.shape[0]-1);k=m[v,u]

@@ -4,7 +4,7 @@
 // Hidden pieces only leave layer 0, so shadows, mirrors and the season switch go on as before.
 import * as THREE from 'three';
 // `detail` below 1 brings the simpler shapes nearer.
-const { abs, atan2, hypot, max, min, PI } = Math, STEPS = [30, 37, 74, 147, 250, 500], NS = STEPS.length + 1, SINGLE = /^(wood|twigs|hair|leaves|shrub|car)$/, SKIN = .3;
+const { abs, atan2, hypot, max, min, PI } = Math, STEPS = [30, 37, 74, 147, 250, 500], NS = STEPS.length + 1, SINGLE = /^(wood|twigs|hair|leaves|shrub|car|play)$/, SKIN = .3;
 const turn = a => a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a;
 const meets = (p, q) => abs(turn(p[0] - q[0])) <= p[1] + q[1] && p[2] <= q[3] && q[2] <= p[3];
 // Directions are kept as [middle bearing, half width, lowest slope, highest slope], a little too wide rather than too narrow.

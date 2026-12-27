@@ -16,7 +16,7 @@ export const manager = new THREE.LoadingManager(), loader = new THREE.TextureLoa
 export function image(n, srgb = true) { const t = loader.load('tex/' + n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
 export const wind = { value: 0 };
 // Every surface gets slow colour drift so tiling never reads; walls also darken a little near the ground.
-function weather(m, vary = .16) {
+export function weather(m, vary = .16) {
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz;}');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; float hh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float nz(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}')
@@ -75,7 +75,7 @@ export function makeMaterials() { const std = (o) => new THREE.MeshStandardMater
 
 const CELL = 60;
 export class World {
-  constructor(m) { this.mats = m; this.b = new Map(); this.walls = []; this.posts = []; this.group = new THREE.Group(); this.lamps = []; this.pads = []; this.pits = []; this.floors = []; this.noGround = []; this.blocks = []; this.doors = []; }
+  constructor(m) { this.mats = m; this.b = new Map(); this.walls = []; this.posts = []; this.group = new THREE.Group(); this.lamps = []; this.pads = []; this.pits = []; this.floors = []; this.noGround = []; this.toys = []; this.blocks = []; this.doors = []; }
   add(mat, col, p, n, u, tag = '') { const cx = p[0], cz = p[2], S = mat === 'glass' ? 24 : CELL, k = `${mat}|${Math.floor(cx / S)}|${Math.floor(cz / S)}|${tag}`; let b = this.b.get(k); if (!b) this.b.set(k, b = { mat, p: [], n: [], u: [], c: [] }); const c = new THREE.Color(col); for (let i = 0; i < p.length; i++) { b.p.push(p[i]); b.n.push(n[i]); } for (const x of u) b.u.push(x); for (let i = 0; i < p.length; i += 3) b.c.push(c.r, c.g, c.b); }
   geo(mat, col, g, m) { g = g.index ? g.toNonIndexed() : g; if (m) g.applyMatrix4(m); this.add(mat, col, g.attributes.position.array, g.attributes.normal.array, g.attributes.uv.array); }
   // copies shapes already drawn somewhere else
