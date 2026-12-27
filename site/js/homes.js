@@ -6,9 +6,9 @@ import { roomMaterials, furnitureMaterial, furnish, furnishing } from './rooms.j
 import { RoomLight } from './light.js';
 import { LITE, weld, batches } from './lite.js';
 export const MIRROR = 3; // layer that the bathroom mirrors draw; 1 and 2 are the eyes of a headset
-const BUILD = 46, NOW = 14, OPEN = 32, SHUT = 35, DROP = 90, FURN = 24; // metres from the building
+const BUILD = 46, NOW = 14, OPEN = 32, REAL = 8, DROP = 90, FURN = 24; // metres from the building; from REAL on, the rooms themselves are drawn, before that their pictures (peep.js)
 export class Homes {
-  constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.blocks = world.blocks; this.night = 0; this.tick = 0; this.reach = 1; this.addWalls = () => { };
+  constructor(world, model, mats) { this.model = model; this.mats = mats; this.base = roomMaterials(scan); this.base.furn = furnitureMaterial(); this.blocks = world.blocks; this.night = 0; this.tick = 0; this.reach = 1; this.real = REAL; this.addWalls = () => { };
     for (const b of this.blocks) { b.boxes = b.foot.map(([a0, a1, v0, v1]) => { const [x, z] = b.p.xz((a0 + a1) / 2, (v0 + v1) / 2); return { x, z, e: [b.p.e[0], -b.p.e[1]], a: (a1 - a0) / 2, v: (v1 - v0) / 2, top: b.top }; }); b.light = new RoomLight(b.key); b.open = false; b.ready = false; }
     this.boxes = this.blocks.flatMap(b => b.boxes); this.dry = [...this.boxes, ...world.roofed]; // where no branch may reach in
     for (const d of world.doors) { let near = 1e9; for (const b of this.blocks) { const k = this.dist(b, d.x, d.z); if (k < near) { near = k; d.block = b; } } for (const o of d.parts) d.block.shut.take(o); d.parts = null; }
@@ -31,7 +31,7 @@ export class Homes {
   work() { const j = this.job; if (!j) return; const t = performance.now(); let r; do r = j.it.next(); while (!r.done && performance.now() - t < 1.5); if (!r.done) return; j.m.furn = r.value; r.value.matrixAutoUpdate = false; j.b.group.add(r.value); j.m.G.children.push(r.value); this.job = null; }
   clear(b, m) { b.group.remove(m.furn); m.G.children.splice(m.G.children.indexOf(m.furn), 1); m.furn.geometry.dispose(); m.furn = null; }
   near(p, inside, gain) { let load = null, best = 1e9, want = null, close = 1e9; for (const b of this.blocks) { b.d = this.dist(b, p.x, p.z) + Math.max(0, p.y - b.top) * .7; if (b.d < BUILD && b.d < best && b.light.want !== RoomLight.now.id) { best = b.d; load = b; } if (b.d > DROP && b.light.data) { b.light.drop(); b.light.time = b.light.want = null; }
-      const open = !!b.light.time && b.d < (b.open ? SHUT : OPEN) * this.reach; if (open !== b.open) { b.open = open; b.group.visible = open; b.shut.group.visible = !open; } if (b.d < OPEN) b.light.gain(gain);
+      const open = !!b.light.time && b.d < this.real + (b.open ? 1.5 : 0); if (open !== b.open) { b.open = open; b.group.visible = open; b.shut.group.visible = !open; } if (b.d < OPEN) b.light.gain(gain);
       for (const m of b.rooms) { if (b.d > OPEN && !m.furn) continue; const d = m.c.distanceTo(p); if (m.furn) { m.furn.visible = d < FURN * this.reach; if (d > OPEN + 8) this.clear(b, m); } else if (d < FURN && d < close) { close = d; want = [b, m]; } } }
     if (load && !(this.busy > performance.now())) { this.busy = performance.now() + 250; load.light.load(); } if (want) this.stock(...want); this.work(); if (this.tick % 10 === 1) this.cuts(p); }
   furnish(b, m) { m.furn = furnish(m.items, b.lit.furn); m.furn.layers.enable(MIRROR); m.G.add(m.furn); }
@@ -40,7 +40,7 @@ export class Homes {
   need(x, z) { for (const b of this.blocks) if (!b.ready && this.dist(b, x, z) < NOW) { while (!this.build(b)); b.ready = true; } }
   update(p, inside, gain) { this.tick++; if (LITE) return this.near(p, inside, gain); let next = null, near = BUILD; for (const b of this.blocks) { b.d = this.dist(b, p.x, p.z) + Math.max(0, p.y - b.top) * .7; if (!b.ready && b.d < near) { near = b.d; next = b; } }
     if (next && this.tick % 5 === 0 && this.build(next)) next.ready = true;
-    for (const b of this.blocks) { if (!b.lit) continue; if (b.d > DROP) { this.drop(b); continue; } const open = b.ready && !!b.light.time && b.d < (b.open ? SHUT : OPEN) * this.reach; if (open !== b.open) { b.open = open; b.group.visible = open; b.shut.group.visible = !open; } if (!open) continue; b.light.gain(gain);
+    for (const b of this.blocks) { if (!b.lit) continue; if (b.d > DROP) { this.drop(b); continue; } const lit = b.ready && !!b.light.time, open = lit && b.d < this.real + (b.open ? 1.5 : 0); if (open !== b.open) { b.open = open; b.group.visible = open; b.shut.group.visible = !open; } if (!lit || b.d > OPEN * this.reach) continue; b.light.gain(gain);
       for (const m of b.rooms) { const d = m.c.distanceTo(p), f = d < FURN * this.reach; if (f && !m.furn) this.furnish(b, m); if (m.furn) m.furn.visible = f; for (const g of m.glass) g.visible = inside && g.position.distanceTo(p) < 4.5; } }
     if (this.tick % 10 === 1) this.cuts(p); }
   cuts(p) { { for (const q of this.dry) q.d = Math.hypot(q.x - p.x, q.z - p.z); this.dry.sort((a, b) => a.d - b.d); for (let i = 0; i < CUTS; i++) { const q = this.dry[i]; cutA.value[i].set(q.x, q.z, ...q.e); cutB.value[i].set(q.a, q.v, q.top, 0); } } }

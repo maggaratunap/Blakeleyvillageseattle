@@ -12,6 +12,8 @@ A walkable 3D model of Blakeley Village, 4747 30th Ave NE, Seattle, as it stood 
 - **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you. Tap the band on the left wrist for the menu. Tap the watch on the right wrist to change the hour, or pinch its rim and turn it.
 - **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn, X for the menu (point at it with the right controller and press the trigger), A and B to change the hour.
 
+From more than about 8 meters away the rooms are not drawn. Each window then shows one small picture of its own room, with the distance of everything in it, so the room still shifts as you walk past (`site/js/peep.js`, and `lookin()` in `kit.js`). The pictures are taken in the browser, nearest window first, and again when the hour, weather or furniture changes.
+
 A stand-alone headset gets a lighter version of the same village (`site/js/lite.js`): pieces with the same material are drawn together, all rooms and shadows are prepared while loading, and mirrors only shine. `tools/vrprof.cjs` times a walk in an emulated headset.
 
 VR needs an `https` address.
