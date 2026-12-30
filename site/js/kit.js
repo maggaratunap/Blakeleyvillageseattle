@@ -64,6 +64,11 @@ export function foliage(map, cut = .42) {
       #endif`); };
   m.customProgramCacheKey = () => 'leaf'; return m;
 }
+// Grass with the sun behind it: light comes through the blades, most when you look toward the sun and it stands low. k: how much of it.
+export const THROUGH = k => `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      { vec3 L=directionalLights[0].direction; float b=clamp(-dot(normalize(vViewPosition),L)*.5+.5,0.,1.); reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.12,1.10,.40)*b*b*b*.55*(${k}); }
+      #endif`;
 // Leaves of the trees: each spray's own little slopes play over the round light of its clump, sun comes through from behind, and far copies keep their body.
 export function crown(map, slopes, cut = .4, keep = '.16') {
   const m = new THREE.MeshPhysicalMaterial({ map, alphaTest: cut, alphaToCoverage: !BLEND, side: THREE.DoubleSide, roughness: .75, specularIntensity: .22, vertexColors: true });
@@ -77,7 +82,7 @@ export function crown(map, slopes, cut = .4, keep = '.16') {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse*=1.45;
       #if NUM_DIR_LIGHTS > 0
-      { vec3 L=directionalLights[0].direction, E=normalize(vViewPosition); float back=pow(clamp(-dot(E,L)*.5+.5,0.,1.),2.5), th=(.70*back+.34*clamp(.5-dot(normal,L)*.6,0.,1.))*smoothstep(.2,.95,vColor.g); reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.,1.12,.42)*th*.62; }
+      { vec3 L=directionalLights[0].direction, E=normalize(vViewPosition); float to=clamp(-dot(E,L)*.5+.5,0.,1.), back=to*to*(.6+.9*to*to*to*to), th=(.95*back+.34*clamp(.5-dot(normal,L)*.6,0.,1.))*smoothstep(.15,.8,vColor.g); reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*mix(vec3(1.,1.12,.42),vec3(1.22,1.24,.30),back)*th*.72; }
       #endif`); };
   m.customProgramCacheKey = () => 'crown' + !!slopes + keep; return m;
 }

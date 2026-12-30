@@ -10,7 +10,7 @@ import { buildVillage } from './village.js';
 import { play } from './play.js';
 import { ground, neighbours, plants, cars, furniture, sward, SEASON, LEAFY, WINTER } from './site.js';
 import { garden } from './garden.js';
-import { skyAt, loadLight, lightFor, lightStep, lit } from './light.js';
+import { skyAt, loadLight, lightFor, lightStep, lit, veil } from './light.js';
 import { loadFurniture, furnitureMaterial } from './rooms.js';
 import { ballMaterial, BALLS } from './balls.js';
 import { Homes, MIRROR } from './homes.js';
@@ -42,7 +42,7 @@ const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), 
 let envRT, ready = false; const sunDir = new THREE.Vector3(0, 1, 0), now = { season: 'spring', hour: 14, weather: 'clear', id: '', s: lightAt('spring', 14, 'clear') };
 // Everything that follows from the season, the hour and the weather. The baked light is fetched beside it and swapped in when it is there.
 let reflect = 0, changed = -1e9; function setNow(o = {}) { const was = { ...now }; Object.assign(now, o); if (now.weather === 'snow' && now.season !== 'winter') { if (o.season) now.weather = 'clear'; else now.season = 'winter'; } now.hour = (Math.round(now.hour) + 24) % 24; const { season, hour, weather } = now, id = [season, hour, weather].join(); if (id === now.id) return now.wait; now.id = id; if (!shot) changed = performance.now(); const s = now.s = lightAt(season, hour, weather);
-  setSky(s); toward(s.dir, sunDir); const top = Math.max(...s.sun, 1e-4); sun.color.setRGB(...s.sun.map(v => v / top)); sun.intensity = top; scene.fog.color.setRGB(...s.fog); scene.fog.density = s.haze; envGround.material.color.setRGB(...s.ground); skyMat.uniforms.bare.value = 1; envRT?.dispose(); envRT = pmrem.fromScene(envScene, .02, .1, 2000); skyMat.uniforms.bare.value = 0; scene.environment = envRT.texture; scene.environmentIntensity = 1;
+  setSky(s); toward(s.dir, sunDir); veil(s, sunDir); const top = Math.max(...s.sun, 1e-4); sun.color.setRGB(...s.sun.map(v => v / top)); sun.intensity = top; scene.fog.color.setRGB(...s.fog); scene.fog.density = s.haze; envGround.material.color.setRGB(...s.ground); skyMat.uniforms.bare.value = 1; envRT?.dispose(); envRT = pmrem.fromScene(envScene, .02, .1, 2000); skyMat.uniforms.bare.value = 0; scene.environment = envRT.texture; scene.environmentIntensity = 1;
   mats.lamp.emissiveIntensity = (.35 + 2.65 * s.night) * 1.5 / s.exp; night.value = s.night; if (season !== was.season || !ready) dress(season); fx.set(weather, season, s); aloft.set(season, weather, s); tufts.userData.off = weather === 'snow'; homes.setNow(id, s, season, hour); shade.stamp = [season, s.up || s.moon ? hour : 'dark', s.moon].join();
   clearTimeout(reflect); if (ready && !shot) reflect = setTimeout(mirror, 700); showNow(); return now.wait = lightFor(s, season, hour); }
 // Leaves: none in winter and early spring, when the scan was flown.

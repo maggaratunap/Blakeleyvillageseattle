@@ -26,6 +26,10 @@ VR needs an `https` address.
 
 `grab.js` lets you pick up, carry and throw the small things in the homes and three balls outside (`balls.js`), and moves the kitchen shutter of the community center. `aloft.js` has the crows (fall), the gulls (spring and summer) and the airliner with its contrail. `steady.js` calms the headset's hand tracking where one hand hides the other. `sound.js` plays the ambience, the calls and a footstep for each kind of ground.
 
+## Light and air
+
+Leaves throw a dappled shadow: `dapple()` in `shade.js` cuts round gaps across the line of the sun, shared by a whole crown, so that sun patches reach the ground while the crown looks as full as before. Leaves and grass glow when the sun is behind them (`kit.js`). `veil()` in `light.js` adds a thin haze that is thicker near the ground and brighter toward the sun; `air.js` sets how much by hour and weather. The asphalt has cracks, tar seams, new patches and oil spots (`worn()` in `site.js`, picture from `tools/cracks.py`); where they lie is made up, not surveyed.
+
 ## Trees and surroundings
 
 `grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `turf.js` sets grass, clover, ferns and fallen leaves on the ground around you (pictures from `tools/tufts.py`) and tells the ground where trunks and shrubs stand, for soil, shade and litter at their feet. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them.

@@ -2,7 +2,7 @@
 // and are placed on the graphics card, which reads what grows where from the ground plan: mown lawn, longer grass along edges and around trunks, litter and ferns in the bark beds.
 import * as THREE from 'three';
 import { SCENE, TERRAIN } from '../data/scene.js';
-import { EXT, cellHeight, image, wind, rnd, range, reseed, V } from './kit.js';
+import { EXT, cellHeight, image, wind, rnd, range, reseed, V, THROUGH } from './kit.js';
 import { LITE } from './lite.js';
 
 // How near the next trunk is (red, nothing at 2 m) and the next shrub (green, nothing at 1 m), four points a metre. The ground gets its soil, shade and litter from it.
@@ -58,7 +58,7 @@ function card(mask, tH, pits, S, fern) { const map = image('tufts_c.webp'), slop
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; varying float vH; uniform sampler2D slopes;')
       .replace('#include <map_fragment>', `{ vec4 px=texture2D(map,vMapUv); vec2 g=vMapUv*vec2(textureSize(map,0)); float lod=.5*log2(max(dot(dFdx(g),dFdx(g)),dot(dFdy(g),dFdy(g)))); px.a*=1.+max(0.,lod)*.30; vec3 c=px.rgb/.150; float own=max(smoothstep(1.35,1.7,c.r/max(c.g,.01)),smoothstep(.86,1.,c.b/max(c.g,.01))); diffuseColor=vec4(mix(vG*c,px.rgb*.85,own)*mix(.78,1.28,vH),px.a); }`)
       // the light falls on them as on the ground below, with each blade's own slope played over it
-      .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); ${LITE ? '' : `{ vec3 dp1=dFdx(vViewPosition), dp2=dFdy(vViewPosition), F=normalize(cross(dp1,dp2)); vec2 d1=dFdx(vMapUv), d2=dFdy(vMapUv); vec3 a2=cross(dp2,F), a1=cross(F,dp1), T=a2*d1.x+a1*d2.x, B=a2*d1.y+a1*d2.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 m=texture2D(slopes,vMapUv).xyz*2.-1., L=normalize(mat3(-T*k,-B*k,F)*m); if(dot(L,normal)<0.) L=-L; normal=normalize(normal+L*.8); }`} vec3 nonPerturbedNormal=normal;`).replace('#include <normal_fragment_maps>', ''); };
+      .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); ${LITE ? '' : `{ vec3 dp1=dFdx(vViewPosition), dp2=dFdy(vViewPosition), F=normalize(cross(dp1,dp2)); vec2 d1=dFdx(vMapUv), d2=dFdy(vMapUv); vec3 a2=cross(dp2,F), a1=cross(F,dp1), T=a2*d1.x+a1*d2.x, B=a2*d1.y+a1*d2.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 m=texture2D(slopes,vMapUv).xyz*2.-1., L=normalize(mat3(-T*k,-B*k,F)*m); if(dot(L,normal)<0.) L=-L; normal=normalize(normal+L*.8); }`} vec3 nonPerturbedNormal=normal;`).replace('#include <normal_fragment_maps>', '').replace('#include <lights_fragment_end>', THROUGH('(.45+.9*vH)')); };
   m.customProgramCacheKey = () => 'turf' + !!fern; return m; }
 // Two leaning cards; or a rosette of arching fronds.
 function cross() { const p = [], u = [], ix = [], lean = []; for (const l of [[.4, .1, 1, 0], [-.4, -.15, -.8, 1.9]]) { const b = p.length / 3; for (const [e, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(e * .5, y, 0); u.push(e / 2 + .5, y); lean.push(...l); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); } return [p, u, ix, lean]; }
