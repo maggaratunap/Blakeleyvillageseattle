@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SCENE, TERRAIN } from '../data/scene.js';
 import { EXT, cellHeight, image, wind, rnd, range, reseed, V, THROUGH } from './kit.js';
 import { LITE } from './lite.js';
+import { pixels } from './light.js';
 
 // How near the next trunk is (red, nothing at 2 m) and the next shrub (green, nothing at 1 m), four points a metre. The ground gets its soil, shade and litter from it.
 const NEAR = { value: null }, PX = 4;
@@ -12,13 +13,15 @@ export function nearby(trunks, shrubs) { const W = Math.round((EXT[2] - EXT[0]) 
   for (const [x, z, r] of trunks) dab(x, z, r, 2, 0); for (const [x, z, r] of shrubs) dab(x, z, r, 1, 1);
   // Blue: the dark under a parked car, fading out half a metre beside it.
   for (const [x, y, th, len] of SCENE.cars) { const c = Math.cos(th), s = Math.sin(th), hl = Math.max(1.7, len / 2 - .35), cx = (x - EXT[0]) * PX, cy = (y - EXT[1]) * PX, m = (hl + 1.6) * PX; for (let j = Math.max(0, Math.floor(cy - m)); j <= Math.min(H - 1, cy + m); j++) for (let i = Math.max(0, Math.floor(cx - m)); i <= Math.min(W - 1, cx + m); i++) { const X = (i + .5 - cx) / PX, Y = (j + .5 - cy) / PX, u = Math.max(0, Math.abs(X * c + Y * s) - hl), v = Math.max(0, Math.abs(-X * s + Y * c) - .62), q = Math.max(0, 1 - Math.hypot(u, v) / .75), a = (j * W + i) * 4 + 2; d[a] = Math.max(d[a], 255 * q); } }
-  const t = NEAR.value = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }
+  const t = NEAR.value = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  // Alpha: the contact shade beside walls, steps and fences (ao.py). North is at the top of that picture and at the end of this one.
+  for (let i = 3; i < d.length; i += 4) d[i] = 255; pixels('tex/ao_g.webp').then(s => { for (let j = 0; j < H; j++) for (let i = 0, a = j * W * 4 + 3, b = (H - 1 - j) * W * 4; i < W; i++, a += 4, b += 4) d[a] = s[b]; t.needsUpdate = true; }); }
 export { NEAR };
-export const heights = () => { const w = TERRAIN.w, h = TERRAIN.h, H = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = cellHeight(i, j); const t = new THREE.DataTexture(H, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+let ground = null; export const heights = () => ground ||= (() => { const w = TERRAIN.w, h = TERRAIN.h, H = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = cellHeight(i, j); const t = new THREE.DataTexture(H, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; })();
 
 // Cells of the picture: 0, 1 lawn; 2, 3 long grass; 4 clover; 5 dandelion; 6 fern; 7 dry leaves.
 const WHERE = `
-      float fall=leafy, bloom=1.-max(cold,leafy); vec2 mu=vec2((q.x-ex.x)/(ex.z-ex.x),(-q.y-ex.y)/(ex.w-ex.y)); vec3 mk=textureLod(tM,mu,0.).rgb, mb=textureLod(tM,mu,3.6).rgb; vec2 nr=textureLod(tN,mu,0.).rg; float td=(1.-nr.r)*2., paved=max(mk.r,mk.g), a=fract(seat.w*7.31), b=fract(seat.w*31.7+seat.z*3.), cell=a<.5?0.:1., wide=.27, high=.125, sc=step(paved,.32);
+      float fall=leafy, bloom=1.-max(cold,leafy); vec2 mu=vec2((q.x-ex.x)/(ex.z-ex.x),(-q.y-ex.y)/(ex.w-ex.y)); vec3 mk=textureLod(tM,mu,0.).rgb, mb=textureLod(tM,mu,3.6).rgb; vec4 nr=textureLod(tN,mu,0.); float td=(1.-nr.r)*2., paved=max(mk.r,mk.g), a=fract(seat.w*7.31), b=fract(seat.w*31.7+seat.z*3.), cell=a<.5?0.:1., wide=.27, high=.125, sc=step(paved,.32);
 #ifdef FERN
       cell=6.; wide=high=.62+.34*seat.z; sc*=step(.62,mk.b)*step(.42,n2(q*.13+60.))*max(step(.12,nr.g)*step(nr.g,.62),step(.35,td)*step(td,1.5));
 #else
@@ -54,7 +57,7 @@ function card(mask, tH, pits, S, fern) { const map = image('tufts_c.webp'), slop
         #ifdef FERN
         vG=vec3(.062,.098,.030)*(.8+.45*seat.z)*(1.-.25*cold);
         #else
-        vG=(cell==7.?vec3(.115,.105,.05):lawnTone(q,cell==4.?cold*.4:cold)*(cell==4.||cell==5.?vec3(.72,.92,.8):cell>1.?vec3(1.18,1.12,1.05):vec3(1.2)))*(.85+.3*a);
+        vG=(cell==7.?vec3(.115,.105,.05):lawnTone(q,cell==4.?cold*.4:cold)*(cell==4.||cell==5.?vec3(.72,.92,.8):cell>1.?vec3(1.18,1.12,1.05):vec3(1.2)))*(.85+.3*a)*(.35+.65*nr.a);
         #endif
       } }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; varying float vH; uniform sampler2D slopes;')

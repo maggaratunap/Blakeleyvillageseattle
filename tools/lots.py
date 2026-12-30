@@ -143,4 +143,21 @@ G['decks']=[[[-94.5,-39.6,27.9],[-77,-39.6,27.9],[-77,-57.1,27.9],[-94.5,-57.1,2
 G['huts']=[[-73,-66.5,-62,-57.1,33],[-46,-39.5,-62,-57.1,33],[-20.3,-13.6,-62,-57.1,33],[-94.4,-88.7,-72.5,-68.6,31],[-36.4,-29.2,-73.8,-69.1,31],[3.2,6.5,-73.6,-68.1,31]]
 for i in (187,199,209,223,297,405,535): S['trees'][i][2]=0 # not trees: the scan has only the garage's lower roof there
 for i,q in {281:(-17.5,-99.9),282:(5.6,-99.9),283:(27.5,-87.6),285:(22.3,-57.1),298:(22.3,-62.7),329:(-62.8,-100.4),364:(-9.2,-100.1),385:(-53.5,-100.3),406:(-45.5,-100.1),469:(-2.3,-99.8)}.items(): S['trees'][i][:2]=list(q)
+# ---- no tree grows out of paving. The scan gives the middle of a crown, not the foot of the trunk: where that falls on a walk or a lot, the trunk goes to the nearest open ground
+# within 2 m; where there is none, it gets a square opening in the paving, as street trees have.
+_k=int(round(1/r)); _pav=(M[...,:2].max(2)>.3).astype('u1'); _bld=np.zeros_like(_pav)
+for b in S['near']: cv2.fillPoly(_bld,[px(np.array(b['fp'],'f8'))//16],1)
+for b in S['village']:
+    for m in (b['m'] if isinstance(b['m'],list) else []): cv2.fillPoly(_bld,[px(np.array([[b['o'][i]+b['e'][i]*u+b['f'][i]*v for i in (0,1)] for u,v in ((m['u'][0],m['v'][0]),(m['u'][1],m['v'][0]),(m['u'][1],m['v'][1]),(m['u'][0],m['v'][1]))]))//16],1)
+_disc=lambda R:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*int(R*_k)+1,)*2); _bad=cv2.dilate(_pav,_disc(.55))|cv2.dilate(_bld,_disc(.9)); _pits=0; _moved=0; _pad=int(2.2*_k)
+for i,t in enumerate(S['trees']):
+    if not t[2] or t[0]==-15.96: continue
+    c,w=int((t[0]-x0)/r),int((y1-t[1])/r); R=int(.3*_k)
+    if not(_pad<w<M.shape[0]-_pad and _pad<c<M.shape[1]-_pad) or _pav[w-R:w+R+1,c-R:c+R+1].mean()<.12: continue
+    q=_bad[w-_pad:w+_pad+1,c-_pad:c+_pad+1]==0; ys,xs=np.nonzero(q); d=np.hypot(ys-_pad,xs-_pad)*r if len(ys) else np.array([9.])
+    if d.min()<2 and i!=263:
+        j=int(d.argmin()); t[0]=round(float(t[0]+(xs[j]-_pad)*r),2); t[1]=round(float(t[1]-(ys[j]-_pad)*r),2); _moved+=1; continue
+    s=.62+min(.35,t[2]*.018); near=min(S['near'],key=lambda b:min(np.hypot(np.array(b['fp'])[:,0]-t[0],np.array(b['fp'])[:,1]-t[1]))); f=np.array(near['fp']); e=np.roll(f,-1,0)-f; u=np.clip(((np.array(t[:2])-f)*e).sum(1)/((e*e).sum(1)+1e-9),0,1); e=e[np.hypot(*(f+e*u[:,None]-t[:2]).T).argmin()]; e=e/np.hypot(*e); n=np.array([-e[1],e[0]]); o=np.array(t[:2])
+    a=np.zeros(M.shape[:2],'f4'); cv2.fillPoly(a,[px(np.array([o+e*s*g+n*s*h for g,h in ((-1,-1),(1,-1),(1,1),(-1,1))]))],1.,cv2.LINE_AA,4); M[...,:2]*=(1-a)[...,None]; M[...,2]=np.maximum(M[...,2],a); _pits+=1
+print('trees moved off paving',_moved,'openings',_pits); cv2.imwrite('site/tex/mask.png',(M[...,::-1].clip(0,1)*255).round().astype('u1'),[cv2.IMWRITE_PNG_COMPRESSION,9])
 print([t[:2] for t in S['trees'] if paved(*t[:2]) and -70<t[0]<125 and -100<t[1]<60]); json.dump(S,open('scene.json','w'),separators=(',',':'))

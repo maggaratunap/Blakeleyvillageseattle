@@ -2,6 +2,8 @@
 // Phones and computers never use this file's shaders or batches.
 import * as THREE from 'three';
 export const LITE = typeof navigator !== 'undefined' && /OculusBrowser|Quest \d/i.test(navigator.userAgent);
+// A phone or tablet: draws the same as a computer, but has everything built before you set off, as a headset does.
+export const TOUCH = !LITE && typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 
 // Joins equal corners and stores them in 32 bytes instead of 44, so the graphics chip works out each corner once.
 export function weld({ p, n, u, c }) {

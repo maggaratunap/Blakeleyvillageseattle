@@ -4,7 +4,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { scan, CUTS, cutA, cutB } from './kit.js';
 import { roomMaterials, furnitureMaterial, furnish, furnishing } from './rooms.js';
 import { RoomLight } from './light.js';
-import { LITE, weld, batches } from './lite.js';
+import { LITE, TOUCH, weld, batches } from './lite.js';
 import { FURN as MODELS } from './furn_index.js';
 import { PICK } from './grab.js';
 import { ballMaterial } from './balls.js';
@@ -21,7 +21,7 @@ export class Homes {
   dist(b, x, z) { let r = 1e9; for (const q of b.boxes) { const X = x - q.x, Z = z - q.z, a = Math.abs(X * q.e[0] + Z * q.e[1]) - q.a, v = Math.abs(-X * q.e[1] + Z * q.e[0]) - q.v; r = Math.min(r, Math.hypot(Math.max(0, a), Math.max(0, v))); } return r; }
   // A new hour or weather: s from air.js.
   setNow(id, s, season, hour) { RoomLight.now = { id, s, season, hour }; this.night = s.night > .5 ? 1 : 0; for (const b of this.blocks) if (b.lit) this.glow(b); }
-  glow(b) { b.lit.lamp.emissiveIntensity = this.night ? 1.5 : 0; b.lit.lampOn.emissiveIntensity = this.night ? 1.5 : 1.1; if (!LITE) b.light.load(); }
+  glow(b) { b.lit.lamp.emissiveIntensity = this.night ? 1.5 : 0; b.lit.lampOn.emissiveIntensity = this.night ? 1.5 : 1.1; if (!LITE && !TOUCH) b.light.load(); }
   // Builds the next room set of a block; true once all are there.
   build(b) { if (!b.lit) { b.lit = b.light.mats(this.base); b.lit.pane = this.mats.pane; b.group = new THREE.Group(); b.group.visible = false; this.model.add(b.group); b.rooms = []; this.glow(b); }
     const h = b.homes[b.rooms.length]; if (!h) return true; const out = { walls: [], floors: [] }, r = h.build(out), soles = this.soles(r.world); r.world.mats = b.lit; const G = r.world.build(); if (!h.solid) { h.solid = true; this.addWalls(out.walls); }
@@ -36,19 +36,21 @@ export class Homes {
   // For a headset: every room is built before you go in, and each building part becomes one mesh per material.
   async prepare(cull, tell) { let t = performance.now(), n = 0; const all = this.blocks.reduce((s, b) => s + b.homes.length, 0); for (const b of this.blocks) { for (let done = false; !done;) { done = this.build(b); tell(++n / all); if (performance.now() - t > 60) { await new Promise(r => setTimeout(r)); t = performance.now(); } } b.ready = true; cull.prepare(b);
       const own = new Map(); for (const m of b.rooms) { m.hold = []; for (const k of m.G.children) own.set(k, m); } b.batches = []; for (const [B, l] of batches([...own.keys()])) { b.batches.push(B); b.group.add(B.mesh); l.forEach((k, i) => own.get(k).hold.push(B.handles[i])); } for (const m of b.rooms) { b.group.remove(m.G); m.G = { children: m.hold }; } } }
+  // For a phone: every room is built, and seen once by the graphics chip, while the page is still loading.
+  async ahead(cull, tell) { let t = performance.now(), n = 0; const all = this.blocks.reduce((s, b) => s + b.homes.length, 0); for (const b of this.blocks) { for (let done = false; !done;) { done = this.build(b); tell(++n / all); if (performance.now() - t > 60) { await new Promise(r => setTimeout(r)); t = performance.now(); } } b.ready = true; cull.prepare(b); } }
   // Furniture is put together a little at a time as you come near, and taken away again.
   stock(b, m) { if (this.job) return; this.job = { b, m, it: furnishing(m.items, b.lit.furn) }; }
-  work() { const j = this.job; if (!j) return; const t = performance.now(); let r; do r = j.it.next(); while (!r.done && performance.now() - t < 1.5); if (!r.done) return; j.m.furn = r.value; r.value.matrixAutoUpdate = false; j.b.group.add(r.value); j.m.G.children.push(r.value); this.job = null; }
-  clear(b, m) { b.group.remove(m.furn); m.G.children.splice(m.G.children.indexOf(m.furn), 1); m.furn.geometry.dispose(); m.furn = null; }
+  work() { const j = this.job; if (!j) return; const t = performance.now(); let r; do r = j.it.next(); while (!r.done && performance.now() - t < 1.5); if (!r.done) return; j.m.furn = r.value; if (LITE) { r.value.matrixAutoUpdate = false; j.b.group.add(r.value); j.m.G.children.push(r.value); } else { r.value.layers.enable(MIRROR); j.m.G.add(r.value); } this.job = null; }
+  clear(b, m) { if (LITE) { b.group.remove(m.furn); m.G.children.splice(m.G.children.indexOf(m.furn), 1); } else m.G.remove(m.furn); m.furn.geometry.dispose(); m.furn = null; }
   near(p, inside, gain) { let load = null, best = 1e9, want = null, close = 1e9; for (const b of this.blocks) { b.d = this.dist(b, p.x, p.z) + Math.max(0, p.y - b.top) * .7; if (b.d < BUILD && b.d < best && b.light.want !== RoomLight.now.id) { best = b.d; load = b; } if (b.d > DROP && b.light.data) { b.light.drop(); b.light.time = b.light.want = null; }
       const open = !!b.light.time && b.d < this.real + (b.open ? 1.5 : 0); if (open !== b.open) { b.open = open; b.group.visible = open; b.shut.group.visible = !open; } if (b.d < OPEN) b.light.gain(gain);
-      for (const m of b.rooms) { if (b.d > OPEN && !m.furn) continue; const d = m.c.distanceTo(p); if (m.furn) { m.furn.visible = d < FURN * this.reach; if (d > OPEN + 8) this.clear(b, m); } else if (d < FURN && d < close) { close = d; want = [b, m]; } } }
+      for (const m of b.rooms) { if (b.d > OPEN && !m.furn) continue; const d = m.c.distanceTo(p); for (const g of m.glass) g.visible = inside && g.position.distanceTo(p) < 4.5; if (m.furn) { m.furn.visible = d < FURN * this.reach; if (d > OPEN + 8) this.clear(b, m); } else if (d < FURN && d < close) { close = d; want = [b, m]; } } }
     if (load && !(this.busy > performance.now())) { this.busy = performance.now() + 250; load.light.load(); } if (want) this.stock(...want); this.work(); if (this.tick % 10 === 1) this.cuts(p); }
   furnish(b, m) { m.furn = furnish(m.items, b.lit.furn); m.furn.layers.enable(MIRROR); m.G.add(m.furn); }
   drop(b) { if (this.hatch.block === b) this.hatch.group = null; b.group.traverse(o => { o.geometry?.dispose(); if (o.name === 'mirror') o.dispose(); }); this.model.remove(b.group); for (const [k, m] of Object.entries(b.lit)) if (k !== 'pane') m.dispose(); b.light.drop(); b.light = new RoomLight(b.key); b.group = b.lit = b.rooms = null; b.ready = b.open = false; b.shut.group.visible = true; }
   // Walls right in front of the walker must be there at once.
   need(x, z) { for (const b of this.blocks) if (!b.ready && this.dist(b, x, z) < NOW) { while (!this.build(b)); b.ready = true; } }
-  update(p, inside, gain) { this.tick++; if (LITE) return this.near(p, inside, gain); let next = null, near = BUILD; for (const b of this.blocks) { b.d = this.dist(b, p.x, p.z) + Math.max(0, p.y - b.top) * .7; if (!b.ready && b.d < near) { near = b.d; next = b; } }
+  update(p, inside, gain) { this.tick++; if (LITE || TOUCH) return this.near(p, inside, gain); let next = null, near = BUILD; for (const b of this.blocks) { b.d = this.dist(b, p.x, p.z) + Math.max(0, p.y - b.top) * .7; if (!b.ready && b.d < near) { near = b.d; next = b; } }
     if (next && this.tick % 5 === 0 && this.build(next)) next.ready = true;
     for (const b of this.blocks) { if (!b.lit) continue; if (b.d > DROP) { this.drop(b); continue; } const lit = b.ready && !!b.light.time, open = lit && b.d < this.real + (b.open ? 1.5 : 0); if (open !== b.open) { b.open = open; b.group.visible = open; b.shut.group.visible = !open; } if (!lit || b.d > OPEN * this.reach) continue; b.light.gain(gain);
       for (const m of b.rooms) { const d = m.c.distanceTo(p), f = d < FURN * this.reach; if (f && !m.furn) this.furnish(b, m); if (m.furn) m.furn.visible = f; for (const g of m.glass) g.visible = inside && g.position.distanceTo(p) < 4.5; } }

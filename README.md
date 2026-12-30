@@ -30,7 +30,15 @@ VR needs an `https` address.
 
 Leaves throw a dappled shadow: `dapple()` in `shade.js` cuts round gaps across the line of the sun, shared by a whole crown, so that sun patches reach the ground while the crown looks as full as before. Leaves and grass glow when the sun is behind them (`kit.js`). `veil()` in `light.js` adds a thin haze that is thicker near the ground and brighter toward the sun; `air.js` sets how much by hour and weather. The asphalt has cracks, tar seams, new patches and oil spots (`worn()` in `site.js`, picture from `tools/cracks.py`); where they lie is made up, not surveyed.
 
-Round the walker, computers and phones draw a second, finer picture of the shadows (`near()` in `shade.js`, 1 to 1.5 cm per pixel), moved along in steps. `sunlit()` reads it: an edge is crisp where a thing touches the ground and softer the further away the caster is, as with the real sun. The headset keeps the one picture of the whole village. On clear days shade gets less skylight (`fill` in `air.js`), and the ground is darker under parked cars (`nearby()` in `turf.js`).
+Round the walker, computers draw a second, finer picture of the shadows (`near()` in `shade.js`, 1 to 1.5 cm per pixel), moved along in steps. `sunlit()` reads it: an edge is crisp where a thing touches the ground and softer the further away the caster is, as with the real sun. The headset keeps the one picture of the whole village. On clear days shade gets less skylight (`fill` in `air.js`), and the ground is darker under parked cars (`nearby()` in `turf.js`).
+
+## Wear and contact shade
+
+`site/js/age.js` ages the outside of the buildings: faded paint, single boards of another tone, dirt washed down in streaks and splashed up from the ground, green on the north side, a little flaking paint, moss on the roofs. It follows rules (height above the ground, side of the building), not the real walls. `tools/wear.py` paints the picture behind it.
+
+`tools/ao.py` bakes the contact shade: how much of its surroundings, up to 1.6 m away, each spot of a wall, step or eave has close by, in 1/3 m cells (`site/tex/ao.webp`), and the same for the ground beside them, four points a metre (`site/tex/ao_g.webp`).
+
+A phone builds all rooms and prepares its shaders while loading (`upfront()` in `main.js`), draws the shadows once an hour and sends new room light to the graphics chip in slices. `tools/phone.cjs` times a walk as a phone sees it.
 
 ## Trees and surroundings
 

@@ -1,7 +1,7 @@
 // Building kit: shapes are merged into one mesh per material and grid cell. Metres; x east, y up, z south.
 import * as THREE from 'three';
 import { SCENE, TERRAIN } from '../data/scene.js';
-import { LITE, weld } from './lite.js';
+import { LITE, TOUCH, weld } from './lite.js';
 import { LEAN, LEANED, leans } from './lean.js';
 export const BASE = 12, V = (x, y, z) => new THREE.Vector3(x, y, z);
 let seed = 7; export const rnd = () => (seed = seed * 16807 % 2147483647, (seed - 1) / 2147483646), range = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)];
@@ -37,7 +37,7 @@ export const pixel = { value: .002 }; // size of one pixel at 1 m, kept up to da
 export const CUTS = LITE ? 4 : 8, cutA = { value: Array.from({ length: CUTS }, () => new THREE.Vector4(1e5, 1e5, 1, 0)) }, cutB = { value: Array.from({ length: CUTS }, () => new THREE.Vector4(0, 0, -1e3, 0)) };
 const CLEAR = `\n for(int i=0;i<${CUTS};i++){ vec4 A=cutA[i], B=cutB[i]; vec2 q=vCut.xz-A.xy; if(vCut.y<B.z&&abs(dot(q,A.zw))<B.x&&abs(dot(q,vec2(-A.w,A.z)))<B.y) discard; }`, CDEF = `\nuniform vec4 cutA[${CUTS}], cutB[${CUTS}];`;
 // Screens without multisampling (phones) can't fade a twig by coverage, so there the finest ones are blended instead.
-const BLEND = !LITE && matchMedia('(pointer:coarse)').matches;
+const BLEND = TOUCH;
 // What the bark picture does to a trunk's colour, on average: twigs have no picture, so they are toned down by the same amount and match the limb they grow from.
 const TWIG = 'vec3(.56,.51,.44)';
 // Bark and twigs. A twig never gets thinner than a pixel; past that it fades instead, so bare crowns stay fine and calm.
@@ -105,13 +105,18 @@ export function windowGlass() { const m = new THREE.MeshPhysicalMaterial({ verte
           float day=mix(.15,.022,smoothstep(0.,R.z*.8,h.z))*(1.-night*.93), on=step(.52,hr(id+7.)); glow=c*(vec3(.80,.90,1.)*day+on*night*vec3(1.25,.80,.42)*mix(.7,1.,h.y/R.y)); diffuseColor.rgb=vec3(.004);
           vec4 A; float f; if(peep(A,f)){ vec3 q=vP-A.xyz; glow=mix(glow,lookin(vec3(dot(q,tx),q.y,-dot(q,F)),vec3(d.xy,max(d.z,.02)),A.w)*.68,f); } }`)
       .replace('#include <opaque_fragment>', 'outgoingLight*=1.-.5*shown; outgoingLight+=glow*(1.-.6*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'glass'; return m; }
-export function makeMaterials() { const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); return {
+// How each material grows old outdoors, see age.js.
+const AGE = { siding: 1, paint: 2, timber: 3, concrete: 4, plaster: 4, brick: 4, shingle: 6, metal: 7 };
+export const wearT = { value: null };
+export function makeMaterials() { const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), all = {
   siding: scan('siding', 2.4, { side: THREE.DoubleSide, shadowSide: THREE.FrontSide, r: false, vary: .22, bump: 1.1, roughness: .85 }), shingle: scan('shingle', 2, { r: false, vary: .3, bump: 1, roughness: .97 }),
   concrete: scan('concrete', 2.5, { vary: .2 }), brick: scan('brick', 1.8), plaster: scan('plaster', 3), asphalt: scan('asphalt', 4), bark: woody(scan('bark', 1, { bump: 1.6, r: false, roughness: .95 }), false), twig: woody(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), true), soil: scan('soil', 2.4),
   // painted or stained boards: the grain only, the colour comes from the piece
   timber: scan('i_oak', .8, { r: false, color: new THREE.Color(2.36, 4.02, 8.66), vary: .3, bump: .9, roughness: .82 }),
   paint: std({ roughness: .55 }), metal: std({ roughness: .4, metalness: .7 }), glass: windowGlass(), pane: new THREE.MeshPhysicalMaterial({ color: '#0b1210', roughness: .03, envMapIntensity: 2.2, transparent: true, opacity: .34, depthWrite: false }),
-  lamp: std({ roughness: .4, emissive: '#ffd9a0', emissiveIntensity: 0 }), rubber: std({ roughness: .95 }), hair: ribbon(), leaf: crown(image('leaves_c.webp'), LITE ? null : image('leaves_n.webp', false)), needle: crown(image('needles_c.webp'), LITE ? null : image('needles_n.webp', false), .34, '.05') }; }
+  lamp: std({ roughness: .4, emissive: '#ffd9a0', emissiveIntensity: 0 }), rubber: std({ roughness: .95 }), hair: ribbon(), leaf: crown(image('leaves_c.webp'), LITE ? null : image('leaves_n.webp', false)), needle: crown(image('needles_c.webp'), LITE ? null : image('needles_n.webp', false), .34, '.05') };
+  wearT.value = image('wear.webp', false); for (const k in AGE) all[k].userData.age = AGE[k];
+  return all; }
 
 const CELL = 60;
 export class World {
@@ -121,7 +126,7 @@ export class World {
   // copies shapes already drawn somewhere else
   take(o) { const k = 'take' + o.mat; let b = this.b.get(k); if (!b) this.b.set(k, b = { mat: o.mat, p: [], n: [], u: [], c: [] }); for (const j of 'pnuc') for (const x of o[j]) b[j].push(x); }
   wall(ax, az, bx, bz, top = 1e3) { this.walls.push([ax, az, bx, bz, top]); }
-  build() { for (const b of this.b.values()) { const g = LITE ? weld(b) : new THREE.BufferGeometry(); if (!LITE) for (const [k, a, s] of [['position', b.p, 3], ['normal', b.n, 3], ['uv', b.u, 2], ['color', b.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, this.mats[b.mat]); m.castShadow = b.mat !== 'pane'; m.receiveShadow = true; m.name = b.mat; if (b.mat === 'pane') m.renderOrder = 2; this.group.add(m); } this.b.clear(); return this.group; }
+  build() { for (const b of this.b.values()) { const g = LITE || TOUCH ? weld(b) : new THREE.BufferGeometry(); if (!g.index) for (const [k, a, s] of [['position', b.p, 3], ['normal', b.n, 3], ['uv', b.u, 2], ['color', b.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, this.mats[b.mat]); m.castShadow = b.mat !== 'pane'; m.receiveShadow = true; m.name = b.mat; if (b.mat === 'pane') m.renderOrder = 2; this.group.add(m); } this.b.clear(); return this.group; }
 }
 // A pen draws in a local frame: a along, y up (metres above sea level minus BASE), f towards the front.
 export class Pen {

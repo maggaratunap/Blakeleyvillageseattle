@@ -3,9 +3,10 @@
 // Trees, shrubs and cars are tested one by one, the rest in tiles. Far trees are drawn from simpler shapes that look the same at that size.
 // Hidden pieces only leave layer 0, so shadows, mirrors and the season switch go on as before.
 import * as THREE from 'three';
-import { LITE, batches } from './lite.js';
+import { LITE, TOUCH, batches } from './lite.js';
 // `detail` below 1 brings the simpler shapes nearer.
-const { abs, atan2, hypot, max, min, PI } = Math, STEPS = [30, 37, 74, 147, 250, 500], NS = STEPS.length + 1, SINGLE = /^(wood|twigs|hair|leaves|shrub|car|play)$/, SKIN = .3;
+const { abs, atan2, hypot, max, min, PI } = Math, STEPS = [30, 37, 74, 147, 250, 500], NS = STEPS.length + 1, ONCE = LITE || TOUCH, // small machines draw the shadows of the whole village once an hour, from the simpler trees
+   SINGLE = /^(wood|twigs|hair|leaves|shrub|car|play)$/, SKIN = .3;
 const turn = a => a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a;
 const meets = (p, q) => abs(turn(p[0] - q[0])) <= p[1] + q[1] && p[2] <= q[3] && q[2] <= p[3];
 // Directions are kept as [middle bearing, half width, lowest slope, highest slope], a little too wide rather than too narrow.
@@ -41,7 +42,7 @@ export class Cull {
   recolour() { for (const s of this.sets) for (const p of s.parts) if (p.col) p.col.set(p.m.instanceColor.array); }
   set(o, vis, meshes) { if (o.vis === vis) return; o.vis = vis; for (const m of meshes) vis ? m.layers.enable(0) : m.layers.disable(0); }
   // For the shadow pass: true shows every caster, false goes back to what the eye sees.
-  all(show) { const f = (o, meshes) => { if (o.vis === false && !(o.batched && o.block?.open)) for (const m of meshes) show ? m.layers.enable(0) : m.layers.disable(0); }; for (const i of this.items) f(i, [i.m]); for (const d of this.doors) f(d, d.meshes); for (const b of this.homes.blocks) for (const r of b.rooms || []) f(r, r.G.children); for (const s of this.sets) for (const p of s.parts) { f(p, [p.m]); if (LITE && p.low.length && p.m.castShadow) { p.full ||= p.m.geometry; p.m.geometry = show ? (p.low.find(l => l.to > 60) || p.low[0]).pool.geo : p.full; } p.m.count = show ? LITE ? s.n : s.casters : p.count; } if (LITE) this.flush(); }
+  all(show) { const f = (o, meshes) => { if (o.vis === false && !(o.batched && o.block?.open)) for (const m of meshes) show ? m.layers.enable(0) : m.layers.disable(0); }; for (const i of this.items) f(i, [i.m]); for (const d of this.doors) f(d, d.meshes); for (const b of this.homes.blocks) for (const r of b.rooms || []) f(r, r.G.children); for (const s of this.sets) for (const p of s.parts) { f(p, [p.m]); if (ONCE && p.low.length && p.m.castShadow) { p.full ||= p.m.geometry; p.m.geometry = show ? (p.low.find(l => l.to > 60) || p.low[0]).pool.geo : p.full; } p.m.count = show ? ONCE ? s.n : s.casters : p.count; } if (LITE) this.flush(); }
 
   // The sides of the box of sunlight that the picture now being made covers.
   sides() { const { sun } = this, t = sun.target.position, C = sun.shadow.camera, M = new THREE.Matrix4().lookAt(sun.position, t, new THREE.Vector3(0, 1, 0)).elements; return [0, 4].flatMap(k => [1, -1].map(g => { const R = k ? g > 0 ? C.top : -C.bottom : g > 0 ? C.right : -C.left; const n = [M[k] * g, M[k + 1] * g, M[k + 2] * g]; return [...n, R - (n[0] * t.x + n[1] * t.y + n[2] * t.z)]; })); }
@@ -85,7 +86,7 @@ export class Cull {
     // Lines of sight that run right through an open home, in by one window and out by another.
     for (const b of homes.blocks) { b.seen = []; if (!b.open || b === here) continue; for (const r of b.rooms) { const l = [...r.holes, ...r.doors.filter(d => d.open > .002).map(d => d.h ||= this.hole(d.hole))], F = [], K = []; for (const h of l) { const f = this.facing(h, 1), k = this.facing(h, -1); if (f) F.push(f); if (k) K.push(k); } for (const f of F) for (const k of K) { const c = common(f, k); if (c) b.seen.push(c); } } }
     // When the shadows are drawn anew: the sides of the box of sunlight they cover.
-    this.light = !LITE && this.map.needsUpdate ? this.sides() : null;
+    this.light = !ONCE && this.map.needsUpdate ? this.sides() : null;
     this.near = []; for (const q of this.boxes) { if ((here && q.blocks.includes(here)) || this.outside(q.box)) continue; const X = eye.x - q.x, Z = eye.z - q.z; q.ea = X * q.e[0] + Z * q.e[1]; q.ev = -X * q.e[1] + Z * q.e[0]; if (abs(q.ea) < q.a + .02 && abs(q.ev) < q.v + .02) continue; q.seen = q.blocks.flatMap(b => b.seen); q.d = hypot(max(0, abs(q.ea) - q.a), max(0, abs(q.ev) - q.v)); this.near.push(q); } this.near.sort((a, b) => a.d - b.d);
     for (const i of this.items) if (!i.block || !i.block.open) this.set(i, this.sees(i.box, i.block, this.waysWalls), [i.m]); else if (i.batched) this.set(i, false, [i.m]);
     for (const b of homes.blocks) if (b.open) for (const r of b.rooms) { const vis = rooms.includes(r) || (b === here && !this.ways) || [...r.holes, ...r.doors.filter(d => d.open > .002).map(d => d.h ||= this.hole(d.hole))].some(h => (b === here || this.facing(h, 1)) && this.sees(h.box, b)); r.vis = vis; for (const m of r.G.children) vis ? m.layers.enable(0) : m.layers.disable(0); }

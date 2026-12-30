@@ -50,7 +50,7 @@ float sunlit(sampler2D far,vec2 size,float inten,float bias,float rad,vec4 co,ve
   float turn=0.; // the same spots for every pixel: smooth edges without grain
   float ndl=max(dot(F,L),.05), lean=min(3.,sqrt(1.-ndl*ndl)/ndl), sum=0., n=0., R=.075*nrK.w; 
   for(int k=0;k<${SEEK};k++){ float z=unpackRGBAToDepth(texture2D(nrT,c.xy+spread(k,${SEEK}.,turn)*R/nrK.z)); if(z<c.z-R*lean/599.){ sum+=z; n+=1.; } }
-  float s=1.; { float d=n>0.?(c.z-sum/n)*599.:0., q=clamp(d*.0056*nrK.w,nrK.y*nrK.z*.9,R*1.6), b=q*lean/599.+.000008; s=0.; for(int k=0;k<${TAPS};k++) s+=step(c.z-b,unpackRGBAToDepth(texture2D(nrT,c.xy+spread(k,${TAPS}.,turn)*q/nrK.z))); s/=${TAPS}.; }
+  float s=1.; { float d=n>0.?(c.z-sum/n)*599.:0., q=clamp(d*.0056*nrK.w,nrK.y*nrK.z*1.5,R*1.6), b=q*lean/599.+.000008; s=0.; for(int k=0;k<${TAPS};k++) s+=step(c.z-b,unpackRGBAToDepth(texture2D(nrT,c.xy+spread(k,${TAPS}.,turn)*q/nrK.z))); s/=${TAPS}.; }
   return edge>0.?mix(s,getShadow(far,size,inten,bias,rad,co),edge):s; }
 #endif`;
 export function finer(s) { Object.assign(s.uniforms, NEAR); s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', READ).replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap', 'sunlit( directionalShadowMap').replace('vDirectionalShadowCoord[ i ] )', 'vDirectionalShadowCoord[ i ], directLight.direction )')); }
