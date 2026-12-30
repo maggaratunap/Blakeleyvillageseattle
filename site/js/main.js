@@ -151,7 +151,7 @@ let eye = 1, gaze = 0, beat = 0, peep = null; const outdoor = () => (1.9 + 2 * n
   if (view !== 'model') { cloud.render(camera, view, fill); return; }
   if (peep) peep.step(p, dt, outdoor(), s.sky);
   const high = p.y - groundAt(p.x, p.z) > 14, low = !LITE && (q > 0 || !touch) && !home && !high && now.s.sun[0] > .02 && performance.now() - changed > 350; NEAR.nrK.value.x = 0; // finer shadows round the walker
-  if (low) { cull.on = true; shade.near(p, shade.stamp, sunDir, s.over ? 3 : 1, FINE, () => { cull.update(); shade.ahead(scene, model); }); }
+  if (low) { shade.near(p, shade.stamp, sunDir, s.over ? 3 : 1, FINE, () => cull.fine(p, model, () => shade.ahead(scene, model))); }
   const all = shadows(p, home, high) === 'all'; tufts.visible = !high && !tufts.userData.off;
   if (all) { cull.off(); cull.on = false; } else cull.update(); // the picture in which the shadows are drawn has every tree at full detail
   if (LITE) { lightStep(renderer); if (beat++ % 12 === 0) ground.near(p.x, p.z); }
