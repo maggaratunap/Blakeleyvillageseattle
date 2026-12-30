@@ -32,7 +32,9 @@ Leaves throw a dappled shadow: `dapple()` in `shade.js` cuts round gaps across t
 
 ## Trees and surroundings
 
-`grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `turf.js` sets grass, clover, ferns and fallen leaves on the ground around you (pictures from `tools/tufts.py`) and tells the ground where trunks and shrubs stand, for soil, shade and litter at their feet. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them.
+`grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `turf.js` sets grass, clover, ferns and fallen leaves on the ground around you (pictures from `tools/tufts.py`) and tells the ground where trunks and shrubs stand, for soil, shade and litter at their feet. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them. Where a neighboring building stands close, `lean.js` presses the crown together along the wall, so no branch goes through it.
+
+U Village's parking garage follows the scan, not the map: OpenStreetMap has its north wall 2.4 m too close to the drive. The openings in its walls are a guess.
 
 ## Sources
 

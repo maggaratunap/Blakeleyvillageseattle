@@ -6,6 +6,7 @@ import { TERRAIN } from '../data/scene.js';
 import { grow } from './grow.js';
 import { leaves, conifer, bush } from './crown.js';
 import { dapple } from './shade.js';
+import { house, survey } from './lean.js';
 import { carShape, PAINT } from './props.js';
 import { LITE } from './lite.js';
 import { THROUGH } from './kit.js';
@@ -89,6 +90,9 @@ export function neighbours(w) {
     const garage = cx > -110 && cx < 25 && cy < -38 && cy > -100 && A > 4000, gil = b.id === GILMAN, nord = LOOKS[b.id], retail = !nord && !gil && (A > 420 || b.k === 'retail');
     const bays = b.id === 220912093; const col = bays ? '#d9cfae' : gil ? '#b3a78e' : nord ? nord.wall : garage ? '#c4beb2' : retail ? pick(['#b8ab98', '#9c6d55', '#c7c0b2', '#8f8a82', '#a8a196']) : pick(HOUSE), mat = garage ? 'concrete' : retail ? (rnd() < .35 && !bays ? 'brick' : 'plaster') : 'siding';
     const p = new Pen(w, [0, 0], [1, 0], [0, 1]), lo = b.g[0] - BASE - .6, y = b.eave - BASE, L = (x, z, q) => [x, z, q], est = retail || garage || gil || A > 300 ? '#8f8d88' : pick(['#55524d', '#5c4c43', '#4c5254', '#6a655c']), rc = b.c || est; // photo colour where it could be read
+    // where branches have to make way: the walls, as high as the roof above them stands
+    const tops = b.parts?.flatMap(q => q) || b.r.flatMap(r => { const h = r.map(v => v[2]); return Math.max(...h) - Math.min(...h) < 1.5 ? r : []; }); house(fp.map((a, i) => { const c = fp[(i + 1) % fp.length], ex = c[0] - a[0], ey = c[1] - a[1], L = ex * ex + ey * ey || 1; let h = b.parts ? 0 : b.eave; for (const v of tops) { const t = Math.max(0, Math.min(1, ((v[0] - a[0]) * ex + (v[1] - a[1]) * ey) / L)); if (Math.hypot(v[0] - a[0] - ex * t, v[1] - a[1] - ey * t) < 1.6) h = Math.max(h, v[2]); } return [a[0], -a[1], c[0], -c[1], h - BASE]; }));
+    if (b.parts) { parkade(w, b, col); continue; }
     if (nord) nordheim(w, b, fp, y, lo); else if (gil) gilman(w, fp, y, lo); else fp.forEach((a, i) => { const c = fp[(i + 1) % fp.length], dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy); if (len < .05) return; const n = [dy / len, dx / -len];
       p.poly(mat, col, [[a[0], lo, a[1]], [c[0], lo, c[1]], [c[0], y, c[1]], [a[0], y, a[1]]], [n[0], 0, n[1]]); w.wall(a[0], -a[1], c[0], -c[1]);
       const q = new Pen(w, a, [dx / len, dy / len], n), gy = Math.max(groundAt(a[0], -a[1]), groundAt(c[0], -c[1])), hgt = y - gy; if (len < 2.2 || hgt < 2.2) return;
@@ -103,7 +107,20 @@ export function neighbours(w) {
     for (const [ri, r] of b.r.entries()) { const rcol = b.rc?.[ri] || rc, flat = Math.max(...r.map(v => v[2])) - Math.min(...r.map(v => v[2])) < .6, tri = THREE.ShapeUtils.triangulateShape(r.map(v => new THREE.Vector2(v[0], v[1])), []); for (const t of tri) p.poly(flat ? 'concrete' : 'shingle', rcol, t.map(i => [r[i][0], r[i][2] - BASE, r[i][1]]), [0, 1, 0]);
       const mx = r.reduce((s, v) => s + v[0], 0) / r.length, my = r.reduce((s, v) => s + v[1], 0) / r.length; r.forEach((a, i) => { const c = r[(i + 1) % r.length], ya = a[2] - BASE, yc = c[2] - BASE; if (Math.max(ya, yc) < y - .1) return; const [mat2, col2] = nord ? ['paint', dormer] : [mat, col]; const n = [c[1] - a[1], a[0] - c[0]], s = Math.sign(n[0] * (a[0] - mx) + n[1] * (a[1] - my)) || 1; p.poly(mat2, col2, [[a[0], Math.min(y - .05, ya - .1), a[1]], [c[0], Math.min(y - .05, yc - .1), c[1]], [c[0], yc, c[1]], [a[0], ya, a[1]]], [n[0] * s, 0, n[1] * s]); }); }
   }
-  court(w);
+  court(w); survey();
+}
+// U Village's parking garage: three blocks and the sloping roof deck from the scan; the open sides of the floors are a guess.
+function parkade(w, b, col) {
+  const p = new Pen(w, [0, 0], [1, 0], [0, 1]), up = v => v - BASE, lo = up(b.g[0]) - .6, T = .22;
+  for (const o of b.parts) { const area = o.reduce((s, a, i) => { const c = o[(i + 1) % o.length]; return s + a[0] * c[1] - c[0] * a[1]; }, 0), l = area > 0 ? o : [...o].reverse();
+    l.forEach((a, i) => { const c = l[(i + 1) % l.length], dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy), n = [dy / len, -dx / len], back = v => [v[0] - n[0] * T, v[1] - n[1] * T], A = back(a), D = back(c), ya = up(a[2]), yc = up(c[2]);
+      p.poly('concrete', col, [[a[0], lo, a[1]], [c[0], lo, c[1]], [c[0], yc, c[1]], [a[0], ya, a[1]]], [n[0], 0, n[1]]); w.wall(a[0], -a[1], c[0], -c[1]); { const d = v => [v[0] - n[0] * .5, v[1] - n[1] * .5], P = d(a), Q = d(c); p.poly('concrete', col, [[P[0], lo, P[1]], [Q[0], lo, Q[1]], [Q[0], lo + 5, Q[1]], [P[0], lo + 5, P[1]]], [n[0], 0, n[1]]); } // unseen: keeps the sun from shining through at the foot
+      p.poly('concrete', col, [[a[0], ya, a[1]], [c[0], yc, c[1]], [D[0], yc, D[1]], [A[0], ya, A[1]]], [0, 1, 0]); p.poly('concrete', col, [[A[0], ya - 2, A[1]], [D[0], yc - 2, D[1]], [D[0], yc, D[1]], [A[0], ya, A[1]]], [-n[0], 0, -n[1]]); // parapet
+      const q = new Pen(w, a, [dx / len, dy / len], n), gy = Math.max(groundAt(a[0], -a[1]), groundAt(c[0], -c[1])); if (len < 2.2) return;
+      for (let f = 0; f < 7; f++) for (let s = .4; s < len - 2; s += 8.4) { const e = Math.min(len - .4, s + 7.7), y0 = gy + f * 3 + 1.15, y1 = y0 + 1.35; if (y1 > Math.min(ya + (yc - ya) * s / len, ya + (yc - ya) * e / len) - 1.35) continue; q.poly('paint', '#33332f', [[s, y0, .03], [e, y0, .03], [e, y1, .03], [s, y1, .03]], [0, 0, 1]); } }); }
+  for (const d of b.decks) for (const t of THREE.ShapeUtils.triangulateShape(d.map(v => new THREE.Vector2(v[0], v[1])), [])) p.poly('concrete', '#96938c', t.map(i => [d[i][0], up(d[i][2]), d[i][1]]), [0, 1, 0]);
+  p.poly('concrete', col, [[-77, up(27.9), -57.1], [-1.1, up(24.9), -57.1], [-1.1, up(27.9), -57.1]], [0, 0, 1]); p.poly('concrete', col, [[-1.1, up(24.9), -57.1], [12.9, up(25.5), -57.1], [12.9, up(27.9), -57.1], [-1.1, up(27.9), -57.1]], [0, 0, 1]); // the step beside the ramp
+  for (const [x0, x1, y0, y1, h] of b.huts) p.box('concrete', col, x0, x1, up(24.9), up(h), y0, y1);
 }
 
 // ---- plants

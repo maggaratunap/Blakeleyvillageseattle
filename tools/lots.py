@@ -93,6 +93,7 @@ inside=lambda poly,x,y:cv2.pointPolygonTest(np.asarray(poly,'f4').reshape(-1,1,2
 px=lambda p:(np.c_[(p[:,0]-x0)/r-.5,(y1-p[:,1])/r-.5]*16).round().astype('i4')
 for p,kind in stamps:
     a=np.zeros(M.shape[:2],'u1'); cv2.fillPoly(a,[px(p)],255,cv2.LINE_AA,4); X,Y,w,h=cv2.boundingRect(px(p)//16); X-=8; Y-=8; w+=16; h+=16; k=cv2.GaussianBlur(a[Y:Y+h,X:X+w].astype('f4')/255,(0,0),.7)[...,None]; M[Y:Y+h,X:X+w]=M[Y:Y+h,X:X+w]*(1-k)+np.array(kind,'f4')*k
+_y,_x=np.mgrid[0:M.shape[0],0:M.shape[1]].astype('f4'); _x=_x*r+x0; _y=y1-_y*r; _k=np.clip((_x+62.5)/.8,0,1)*np.clip((1.5-_x)/.8,0,1)*np.clip((-37.45-_y)/.25,0,1)*np.clip((_y+40.2)/.25,0,1); M[...,2]=np.maximum(M[...,2],_k); M[...,:2]*=(1-_k)[...,None] # planting bed between the walk and the garage
 cv2.imwrite('site/tex/mask.png',(M[...,::-1].clip(0,1)*255).round().astype('u1'),[cv2.IMWRITE_PNG_COMPRESSION,9])
 def cut(c): # old curbs, without the parts that the layout draws again
     out,run=[],[]
@@ -127,7 +128,19 @@ S['play']=S['play'][:3]+[[list(q) for q in FORT]]; S['trees'][709][2]=0; S['shru
 for i,q in MOVE.items(): S['trees'][i][:2]=q
 S['shrubs']=[q for q in S['shrubs'] if not(-93<q[0]<-88 and 17<q[1]<22) and not inside(FORT,*q[:2])]
 for t in S['trees']: # crowns lean over the drive toward the light; the trunks stand behind the walk
-    if -63<t[0]<13.5 and -39<t[1]<-33: t[1]=-38.5
+    if -63<t[0]<13.5 and -39<t[1]<-33: t[1]=-38.2 if t[0]<0 else -38.5
     if np.hypot(t[0]-18.3,t[1]-1.3)<.3: t[:2]=[round(float(v),2) for v in CC([4.6,1.2])]
     if -67<t[0]<-65 and -26<t[1]<-3: t[0]=round(t[0]-1.3,2)
+# U Village's parking garage as the scan has it: the map's outline lies 2.4 m too close to the drive, over the trees that stand between the walk and the wall.
+# parts: outline with the height of the parapet; decks: what cars stand on; huts: stair and lift houses on the roof. Metres above sea level.
+G=next(b for b in S['near'] if b['id']==39904824); G['r']=[]; G.pop('rc',None)
+G['fp']=[[-94.5,-39.6],[-1.1,-39.6],[-1.1,-45.5],[12.9,-45.7],[16.8,-47.1],[19.3,-50],[20.8,-53.6],[20.8,-65.7],[26.4,-65.7],[26.4,-98.4],[-28.4,-98.4],[-28.4,-91.3],[-35.6,-91.3],[-35.6,-98.9],[-94.5,-98.9]]
+G['parts']=[[[-94.5,-39.6,29],[-77,-39.6,29],[-8,-39.6,26.2],[-1.1,-39.6,26.2],[-1.1,-45.5,26.2],[12.9,-45.7,26.4],[16.8,-47.1,26.6],[19.3,-50,26.8],[20.8,-53.6,27.1],[20.8,-62,28.9],[20.8,-91.3,28.9],[-94.5,-91.3,28.9]],
+  [[-94.5,-90.9,24],[-35.6,-90.9,24],[-35.6,-98.9,24],[-94.5,-98.9,24]],[[20.4,-65.7,22],[26.4,-65.7,22],[26.4,-98.4,22],[-28.4,-98.4,22],[-28.4,-90.9,22],[20.4,-90.9,22]]]
+G['decks']=[[[-94.5,-39.6,27.9],[-77,-39.6,27.9],[-77,-57.1,27.9],[-94.5,-57.1,27.9]],[[-77,-39.6,27.9],[-8,-39.6,25],[-8,-57.1,25],[-77,-57.1,27.9]],[[-8,-39.6,25],[-1.1,-39.6,25],[-1.1,-57.1,25],[-8,-57.1,25]],
+  [[-1.1,-45.5,25],[12.9,-45.7,25.2],[12.9,-57.1,25.6],[-1.1,-57.1,25]],[[12.9,-45.7,25.2],[16.8,-47.1,25.4],[19.3,-50,25.7],[20.8,-53.6,26],[20.8,-62,27.8],[12.9,-62,27.8]],[[-94.5,-57.1,27.9],[12.9,-57.1,27.9],[12.9,-62,27.9],[20.8,-62,27.9],[20.8,-91.3,27.9],[-94.5,-91.3,27.9]],
+  [[-94.5,-90.9,22.2],[-35.6,-90.9,22.2],[-35.6,-98.9,22.2],[-94.5,-98.9,22.2]],[[20.4,-65.7,20],[26.4,-65.7,20],[26.4,-98.4,20],[-28.4,-98.4,20],[-28.4,-90.9,20],[20.4,-90.9,20]]]
+G['huts']=[[-73,-66.5,-62,-57.1,33],[-46,-39.5,-62,-57.1,33],[-20.3,-13.6,-62,-57.1,33],[-94.4,-88.7,-72.5,-68.6,31],[-36.4,-29.2,-73.8,-69.1,31],[3.2,6.5,-73.6,-68.1,31]]
+for i in (187,199,209,223,297,405,535): S['trees'][i][2]=0 # not trees: the scan has only the garage's lower roof there
+for i,q in {281:(-17.5,-99.9),282:(5.6,-99.9),283:(27.5,-87.6),285:(22.3,-57.1),298:(22.3,-62.7),329:(-62.8,-100.4),364:(-9.2,-100.1),385:(-53.5,-100.3),406:(-45.5,-100.1),469:(-2.3,-99.8)}.items(): S['trees'][i][:2]=list(q)
 print([t[:2] for t in S['trees'] if paved(*t[:2]) and -70<t[0]<125 and -100<t[1]<60]); json.dump(S,open('scene.json','w'),separators=(',',':'))
