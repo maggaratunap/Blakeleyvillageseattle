@@ -26,14 +26,15 @@ function sheets(at, kind, which, cloud, mid, deep) { const S = SPRAY[kind], P = 
   const g = new THREE.BufferGeometry(); for (const [k, l, z] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, z)); g.setIndex(I); return g; }
 
 // near: sprays on every fine twig; mid: larger pieces on the branches; far ones are fewer and larger still.
-function dress(near, mid, kind, h, o) { if (o.plain) mid = near; const cloud = new Cloud(near, o.cell || .55), c = V(0, h * .5, 0), deep = o.deep || .11, big = (l, keep, z) => l.filter((_, i) => i % keep === 0).map(a => ({ ...a, z: a.z * z })); const M = sheets(o.plain ? near : mid, kind, 'far', cloud, c, deep), far = sheets(big(mid, 2, 1.36), kind, 'far', cloud, c, deep), dot = sheets(big(mid, 5, 2.0), kind, 'far', cloud, c, deep), full = LITE || o.plain ? M : sheets(near, kind, 'near', cloud, c, deep);
+function dress(near, mid, kind, h, o) { if (o.plain) mid = near; const cloud = new Cloud(near, o.cell || .55), c = V(0, h * .5, 0), deep = o.deep || .11, big = (l, keep, z) => l.filter((_, i) => i % keep === 0).map(a => ({ ...a, z: a.z * z })); const M = sheets(o.plain ? near : mid, kind, 'far', cloud, c, deep), [k1, z1, k2, z2] = o.thin || [2, 1.36, 5, 2.0], far = sheets(big(mid, k1, z1), kind, 'far', cloud, c, deep), dot = sheets(big(mid, k2, z2), kind, 'far', cloud, c, deep), full = LITE || o.plain ? M : sheets(near, kind, 'near', cloud, c, deep);
   full.userData.low = [...LITE || o.plain ? [] : [{ geo: M, from: 37, to: 74 }], { geo: far, from: 74, to: 147 }, { geo: dot, from: 147, to: 1e9 }]; return full; }
 
 // Leaves for a tree from grow(): t.shoots are its finest twigs, t.boughs the ones before them.
 export function leaves(t, kind, o) { const aim = (d, droop) => { const e = d.clone().add(V(range(-.55, .55), range(-.35, .45) - droop, range(-.55, .55))).normalize(); return e; }, face = () => V(range(-1.2, 1.2), .8, range(-1.2, 1.2)).normalize(), near = [], mid = [];
   for (const [p, d, L] of t.shoots) for (const f of o.on || [.1, .55]) { const e = aim(d, o.droop || .1); near.push({ p: p.clone().addScaledVector(d, L * f), d: e, z: o.size * range(.8, 1.2), up: face() }); }
-  for (const [P, D] of t.boughs) for (const f of o.big || [.3, .75]) { const i = min(P.length - 1, Math.round(f * (P.length - 1))), e = aim(D[i], o.droop || .1); mid.push({ p: P[i].clone(), d: e, z: o.far * range(.8, 1.2), up: face() }); }
-  return dress(near, mid, kind, t.h, o); }
+  // On a headset fewer and larger pieces; elsewhere more and smaller ones, so that no spray passes for a giant leaf from afar.
+  const more = !LITE && kind !== 'pine', small = more ? .74 : 1; for (const [P, D] of t.boughs) for (const f of o.big || (more ? [.2, .45, .7, .95] : [.3, .75])) { const i = min(P.length - 1, Math.round(f * (P.length - 1))), e = aim(D[i], o.droop || .1); mid.push({ p: P[i].clone(), d: e, z: o.far * small * range(.8, 1.2), up: face() }); }
+  return dress(near, mid, kind, t.h, more ? { thin: [2, 1.28, 4, 1.65], ...o } : o); }
 
 // Conifers: a straight stem with rings of boughs, each bent the way its kind bends, and sprays along both sides of every bough.
 const FIRS = { // height, crown radius, first bough, spacing, boughs a ring, bend (rise, sag, lift), side sprays: angle, hang; spray size
