@@ -11,7 +11,7 @@ export const WEATHER = ['clear', 'cloudy', 'rain', 'snow'];
 export function look(season, hour, weather) {
   const { el, az } = sunAt(season, hour), [zen, hor, glow] = at(el), over = weather !== 'clear', air = 1 / (Math.sin(Math.max(el, .2) * Math.PI / 180) + .50572 * (Math.max(el, .2) + 6.07995) ** -1.6364), day = sm(-8, 14, el);
   // Air takes blue out of low sunlight first.
-  const sunny = [.055, .10, .185].map((k, i) => [1, .93, .83][i] * Math.exp(-k * (air - 1.2))), up = el > UP, part = { clear: 1, cloudy: .2, rain: 0, snow: .03 }[weather];
+  const sunny = [.055, .112, .225].map((k, i) => [1, .93, .83][i] * Math.exp(-k * (air - 1.2))), up = el > UP, part = { clear: 1, cloudy: .2, rain: 0, snow: .03 }[weather];
   let sun = up ? sunny.map(v => v * 3.35 * part) : [0, 0, 0], dir = [Math.max(el, 3), az]; const moon = !up && el < -5 && weather === 'clear'; if (moon) { sun = [.085, .11, .165]; dir = [42, 200]; }
   // An overcast sky is gray and even, brighter overhead; rain clouds are darker.
   const gray = lum(mix(zen, hor, .5)) * { clear: 0, cloudy: 1.32, rain: .84, snow: 1.14 }[weather], g = v => v.map(k => k * gray), cz = over ? g([.96, 1, 1.06]) : zen, ch = over ? g([.80, .83, .87]) : hor;
@@ -20,7 +20,8 @@ export function look(season, hour, weather) {
   // Average over the upper half of the sky, as the light bake expects it.
   s.sky = [0, 1, 2].map(i => over ? cz[i] * .62 + ch[i] * .38 : (cz[i] * .5 + ch[i] * .5) * .72 + cloud[i] * .28 + glow[i] * .035);
   // Lamps come on around sunset, a little earlier under dark clouds. The eye opens for the dark, but not all the way.
-  s.night = 1 - sm(-1, over ? 9 : 5, el); const E = lum(s.sky) * 3.1 + lum(s.sun) * .42 * Math.max(.35, Math.sin(Math.max(2, el) * Math.PI / 180)); s.exp = Math.min(2.7, 1.95 * (E / .9) ** -.62); if (over) s.exp *= { cloudy: 1.02, rain: .9, snow: 1.04 }[weather]; s.day = day;
+  s.fill = over || !up ? 1 : 1 - .42 * sm(0, 12, el); // On a clear day shade is far darker than sunlight; a camera and the eye both show it so.
+  s.night = 1 - sm(-1, over ? 9 : 5, el); const E = lum(s.sky) * 3.1 * s.fill + lum(s.sun) * .42 * Math.max(.35, Math.sin(Math.max(2, el) * Math.PI / 180)); s.exp = Math.min(2.7, 1.95 * (E / .9) ** -.62); if (over) s.exp *= { cloudy: 1.02, rain: .9, snow: 1.04 }[weather]; s.day = day;
   // What the eye sees of a clear sky is a deeper blue than the light it gives, most of all in summer, when there are fewer clouds too.
   const blue = over ? 0 : sm(1, 18, el) * BLUE[season]; s.zenSeen = mix(cz, [.024, .105, .54], blue); s.horSeen = mix(ch, [.17, .40, .90], blue); s.thin = over ? 0 : THIN[season];
   s.fog = mix(ch, cz, .25).map(v => v * (over ? 1 : .9)); s.haze = { clear: .0011, cloudy: .0015, rain: .0036, snow: .0070 }[weather]; // Thin haze over distance (see light.js): how much per metre near the ground, its colour, and how it lights up round the sun. It is thickest while the sun is low.

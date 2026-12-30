@@ -23,7 +23,7 @@ import { DAYS, clockText } from './clock.js';
 import { look as lightAt, skyMat, setSky, toward } from './air.js';
 import { Weather } from './weather.js';
 import { Aloft } from './aloft.js';
-import { Shade, corners } from './shade.js';
+import { Shade, corners, NEAR } from './shade.js';
 import { Sounds } from './sound.js';
 import { SCENE } from '../data/scene.js';
 import { LITE, shading, multiDraw } from './lite.js';
@@ -132,6 +132,7 @@ jb.addEventListener('pointerdown', e => { jid = e.pointerId; jb.setPointerCaptur
 function doors(dt) { for (const d of world.doors) { d.g.visible = !d.block || d.block.open; if (!d.g.visible) continue; const near = mode === 'walk' && playing && Math.hypot(pl.x - d.x, pl.z - d.z) < 1.7 && Math.abs(pl.y - d.y) < 1.3 ? 1 : 0; d.open += (Math.max(near, d.hold || 0) - d.open) * (dt === .01 ? 1 : 1 - Math.exp(-dt * 6)); const r = d.turn * d.open; if (LITE && Math.abs(d.g.rotation.y - r) < 1e-4) continue; d.g.rotation.y = r; if (LITE) { d.g.updateMatrix(); d.g.updateMatrixWorld(true); } } }
 // Brightness where you stand and in the next few metres ahead, so a room seen from its window does not turn black.
 function around(p) { let l = 0, n = 0; for (const d of [0, 2, 3.5]) { const v = homes.at(p.x - Math.sin(gaze) * d, p.y, p.z - Math.cos(gaze) * d); if (v) { l += Math.log(v); n++; } } return n ? Math.exp(l / n) : 0; }
+const FINE = touch ? { r: 15, step: 4.5, size: 2048 } : { r: 20, step: 3, size: 4096 };
 const VILLAGE = corners(-85, 112, -1, 17, -84, 92), REGION = corners(-150, 190, -3, 26, -170, 150), BIG = touch || renderer.capabilities.maxTextureSize < 8192 || (navigator.deviceMemory || 8) < 8 ? 4096 : 6144, drawnAt = new THREE.Vector3(1e9, 0, 0);
 // The building you stand in, with some ground round it.
 const around3 = b => b.boxes.flatMap(q => [-1, 1].flatMap(i => [-1, 1].flatMap(j => { const a = i * (q.a + (touch ? 3 : 6)), v = j * (q.v + (touch ? 3 : 6)); return [q.top, q.top - 11].map(y => new THREE.Vector3(q.x + q.e[0] * a - q.e[1] * v, y, q.z + q.e[1] * a + q.e[0] * v)); })));
@@ -149,7 +150,9 @@ let eye = 1, gaze = 0, beat = 0, peep = null; const outdoor = () => (1.9 + 2 * n
   eye *= (want / eye) ** (dt === .01 ? 1 : 1 - Math.exp(-dt * 2.5)); renderer.toneMappingExposure = eye; homes.update(p, home, home ? 1 : outdoor()); doors(dt); things.going = going.set(pl.vx, 0, pl.vz); things.step(dt, p, gazing.set(0, 0, -1).transformDirection(camera.matrixWorld), playing && !vr.on && mode === 'walk' && view === 'model'); offer(); wind.value += calm ? 0 : dt; sky.position.copy(p); fx.step(p); aloft.step(calm ? 0 : dt, p, view === 'model'); { const inside = home ? homes.dist(hall, p.x, p.z) < .4 ? 'hall' : 'home' : ''; sounds.step(dt, camera, now, inside, playing, aloft.roar); sounds.walk(playing && mode === 'walk' && view === 'model' ? pl : null, dt, home, underfoot); }
   if (view !== 'model') { cloud.render(camera, view, fill); return; }
   if (peep) peep.step(p, dt, outdoor(), s.sky);
-  const high = p.y - groundAt(p.x, p.z) > 14, all = shadows(p, home, high) === 'all'; tufts.visible = !high && !tufts.userData.off;
+  const high = p.y - groundAt(p.x, p.z) > 14, low = !LITE && (q > 0 || !touch) && !home && !high && now.s.sun[0] > .02 && performance.now() - changed > 350; NEAR.nrK.value.x = 0; // finer shadows round the walker
+  if (low) { cull.on = true; shade.near(p, shade.stamp, sunDir, s.over ? 3 : 1, FINE, () => { cull.update(); shade.ahead(scene, model); }); }
+  const all = shadows(p, home, high) === 'all'; tufts.visible = !high && !tufts.userData.off;
   if (all) { cull.off(); cull.on = false; } else cull.update(); // the picture in which the shadows are drawn has every tree at full detail
   if (LITE) { lightStep(renderer); if (beat++ % 12 === 0) ground.near(p.x, p.z); }
   if (vr.on || LITE) renderer.render(scene, camera); else composer.render(dt); cull.on = true; }

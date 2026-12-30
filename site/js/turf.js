@@ -7,10 +7,12 @@ import { LITE } from './lite.js';
 
 // How near the next trunk is (red, nothing at 2 m) and the next shrub (green, nothing at 1 m), four points a metre. The ground gets its soil, shade and litter from it.
 const NEAR = { value: null }, PX = 4;
-export function nearby(trunks, shrubs) { const W = Math.round((EXT[2] - EXT[0]) * PX), H = Math.round((EXT[3] - EXT[1]) * PX), d = new Uint8Array(W * H * 2);
-  const dab = (x, z, r, far, k) => { const cx = (x - EXT[0]) * PX, cy = (-z - EXT[1]) * PX, m = (r + far) * PX; for (let j = Math.max(0, Math.floor(cy - m)); j <= Math.min(H - 1, cy + m); j++) for (let i = Math.max(0, Math.floor(cx - m)); i <= Math.min(W - 1, cx + m); i++) { const v = 255 * (1 - Math.max(0, Math.hypot(i + .5 - cx, j + .5 - cy) / PX - r) / far), a = (j * W + i) * 2 + k; if (v > d[a]) d[a] = v; } };
+export function nearby(trunks, shrubs) { const W = Math.round((EXT[2] - EXT[0]) * PX), H = Math.round((EXT[3] - EXT[1]) * PX), d = new Uint8Array(W * H * 4);
+  const dab = (x, z, r, far, k) => { const cx = (x - EXT[0]) * PX, cy = (-z - EXT[1]) * PX, m = (r + far) * PX; for (let j = Math.max(0, Math.floor(cy - m)); j <= Math.min(H - 1, cy + m); j++) for (let i = Math.max(0, Math.floor(cx - m)); i <= Math.min(W - 1, cx + m); i++) { const v = 255 * (1 - Math.max(0, Math.hypot(i + .5 - cx, j + .5 - cy) / PX - r) / far), a = (j * W + i) * 4 + k; if (v > d[a]) d[a] = v; } };
   for (const [x, z, r] of trunks) dab(x, z, r, 2, 0); for (const [x, z, r] of shrubs) dab(x, z, r, 1, 1);
-  const t = NEAR.value = new THREE.DataTexture(d, W, H, THREE.RGFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }
+  // Blue: the dark under a parked car, fading out half a metre beside it.
+  for (const [x, y, th, len] of SCENE.cars) { const c = Math.cos(th), s = Math.sin(th), hl = Math.max(1.7, len / 2 - .35), cx = (x - EXT[0]) * PX, cy = (y - EXT[1]) * PX, m = (hl + 1.6) * PX; for (let j = Math.max(0, Math.floor(cy - m)); j <= Math.min(H - 1, cy + m); j++) for (let i = Math.max(0, Math.floor(cx - m)); i <= Math.min(W - 1, cx + m); i++) { const X = (i + .5 - cx) / PX, Y = (j + .5 - cy) / PX, u = Math.max(0, Math.abs(X * c + Y * s) - hl), v = Math.max(0, Math.abs(-X * s + Y * c) - .62), q = Math.max(0, 1 - Math.hypot(u, v) / .75), a = (j * W + i) * 4 + 2; d[a] = Math.max(d[a], 255 * q); } }
+  const t = NEAR.value = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }
 export { NEAR };
 export const heights = () => { const w = TERRAIN.w, h = TERRAIN.h, H = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = cellHeight(i, j); const t = new THREE.DataTexture(H, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 
