@@ -82,10 +82,10 @@ def twigline(r, a, L, n=9, sag=.0, wob=.08):
     p = np.array([0, 0, 0.]); out = [p]; 
     for i in range(n): a += r.normal(0, wob); p = p + np.array([np.sin(a), np.cos(a), -sag * i / n]) * L / n; out.append(p)
     return np.array(out)
-def spray(kind, seed, size, far=False, step=.085, whorl=1, hang=0., stalk=.5, wide=1.2, droop=.25):
+def spray(kind, seed, size, far=False, step=.085, whorl=1, hang=0., stalk=.5, wide=1.2, droop=.25, side=None):
     """A twig with side shoots; leaves of the given size (share of the cell) stand on stalks along it."""
     r = np.random.default_rng(seed); s = Scene(); ki = list(KIND).index(kind); bark = np.array([.62, .52, .42]); shoots = [(twigline(r, r.normal(0, .06), .70 if not far else .74), 1.)]
-    main = shoots[0][0]; n = 4 if not far else 9
+    main = shoots[0][0]; n = side or (6 if not far else 11)
     for i in range(n):
         j = 1 + (len(main) - 3) * (i + .3) / n; q = main[int(j)]; sg = 1 if i % 2 else -1; l = twigline(r, sg * r.uniform(.5, wide), (.36 if not far else .44) * (1 - .45 * i / n) * r.uniform(.85, 1.15)); shoots.append((l + q, .7))
         if far and i < 7: k = l[5] + q; shoots.append((twigline(r, sg * r.uniform(-.2, .6), .22) + k, .6))
@@ -129,12 +129,13 @@ def needles(kind, seed):
                 for j in (1, 2, 3, 4): m = l[j] + twigline(r, sg * .9 + (1 if j % 2 else -1) * .8, L * .42 * (1 - .13 * j), 4); tuft(m, 520, k, ang, 1, .7)
     return s
 if __name__ == '__main__':
-    only = sys.argv[1:]; grid = [[spray('maple', 1, .25, whorl=2, step=.13), spray('maple', 2, .25, whorl=2, step=.13), spray('maple', 3, .23, whorl=2, step=.12), spray('maple', 4, .115, True, whorl=2, step=.055)],
-        [spray('sweet', 5, .23, step=.075, stalk=.65, droop=.5), spray('sweet', 6, .23, step=.075, stalk=.65, droop=.5), spray('sweet', 7, .21, step=.07, stalk=.65, droop=.5), spray('sweet', 8, .105, True, step=.032, stalk=.6)],
-        [spray('oak', 9, .30, step=.07, stalk=.15), spray('oak', 10, .30, step=.07, stalk=.15), spray('oak', 11, .27, step=.065, stalk=.15), spray('oak', 12, .135, True, step=.03, stalk=.15)],
-        [spray('zelkova', 13, .225, step=.040, stalk=.06, wide=.9), spray('zelkova', 14, .225, step=.040, stalk=.06, wide=.9), spray('plain', 15, .21, step=.045, stalk=.15), spray('zelkova', 16, .115, True, step=.020, stalk=.06)]]
+    only = sys.argv[1:]; grid = [[spray('maple', 1, .155, whorl=2, step=.058), spray('maple', 2, .155, whorl=2, step=.058), spray('maple', 3, .145, whorl=2, step=.054), spray('maple', 4, .080, True, whorl=2, step=.028)],
+        [spray('sweet', 5, .145, step=.034, stalk=.65, droop=.5), spray('sweet', 6, .145, step=.034, stalk=.65, droop=.5), spray('sweet', 7, .135, step=.032, stalk=.65, droop=.5), spray('sweet', 8, .072, True, step=.016, stalk=.6)],
+        [spray('oak', 9, .185, step=.031, stalk=.15), spray('oak', 10, .185, step=.031, stalk=.15), spray('oak', 11, .17, step=.027, stalk=.15), spray('oak', 12, .090, True, step=.0145, stalk=.15)],
+        [spray('zelkova', 13, .125, step=.0125, stalk=.06, wide=.9), spray('zelkova', 14, .125, step=.0125, stalk=.06, wide=.9), spray('plain', 15, .13, step=.019, stalk=.15), spray('zelkova', 16, .070, True, step=.008, stalk=.06)]]
     ever = [[needles(k, 20 + i) for i, k in enumerate(('spruce', 'fir', 'cedar', 'pine'))], [needles(k, 30 + i) for i, k in enumerate(('spruce', 'fir', 'cedar', 'pine'))]]
     for name, G in (('leaves', grid), ('needles', ever)):
+        if only and name not in only: continue
         col, nor = [], []
         for i, row in enumerate(G):
             cs, ns = [], []

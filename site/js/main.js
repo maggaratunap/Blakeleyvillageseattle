@@ -8,7 +8,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { night, pixel, fine, windowGlass, World, makeMaterials, scan, groundAt, image, manager, wind, EXT } from './kit.js';
 import { buildVillage } from './village.js';
 import { play } from './play.js';
-import { ground, neighbours, plants, cars, furniture, lawn, SEASON, LEAFY, WINTER } from './site.js';
+import { ground, neighbours, plants, cars, furniture, sward, SEASON, LEAFY, WINTER } from './site.js';
 import { garden } from './garden.js';
 import { skyAt, loadLight, lightFor, lightStep, lit } from './light.js';
 import { loadFurniture, furnitureMaterial } from './rooms.js';
@@ -54,7 +54,7 @@ const mats = makeMaterials(), world = new World(mats), model = new THREE.Group()
 buildVillage(world); neighbours(world); furniture(world); play(world, model); garden(world, model); plants(world, model); cars(world, model); model.add(world.build(), ground(world.pits));
 // Rooms: built part by part as you come near (homes.js).
 const homes = new Homes(world, model, mats);
-const mask = image('mask.png', false), tufts = lawn(mask, world.pits); if (!touch) model.add(tufts);
+const mask = image('mask.png', false), tufts = sward(mask, world.pits, touch); model.add(tufts);
 const shade = new Shade(renderer, sun), cull = new Cull({ renderer, camera, sun, world, homes, model, tufts, groundAt, shade }); // must run before the first setSeason
 const cloud = new Cloud(renderer), fx = new Weather(scene, touch), sounds = new Sounds(), aloft = new Aloft(scene, fx.u, groundAt); aloft.voice = (kind, p) => sounds.call(kind, p.x, p.y, p.z);
 
@@ -163,7 +163,7 @@ const vr = new VR({ renderer, camera, rig, walk: { pl, push, support, inG, need:
   rows: () => [{ id: 'hour', items: [{ v: -1, label: 'Hour earlier' }, { v: 1, label: 'Hour later' }] }, { id: 'season', title: 'Season', items: [['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Fall'], ['winter', 'Winter']].map(([v, label]) => ({ v, label, on: now.season === v })) }, { id: 'weather', title: 'Weather', items: [['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['snow', 'Snow']].map(([v, label]) => ({ v, label, on: now.weather === v })) },
     { id: 'sound', title: 'Sounds', items: [{ v: 'kids', label: 'Kids', on: sounds.on.kids }, { v: 'chat', label: 'People', on: sounds.on.chat }, { v: 'nature', label: 'Nature', on: sounds.on.nature }, { v: 'steps', label: 'Steps', on: sounds.on.steps }] }, { id: 'turn', title: 'Turning', items: [{ v: 'steps', label: 'In steps', on: !vr.smooth }, { v: 'smooth', label: 'Smooth', on: vr.smooth }] }, ...quest ? [{ id: 'film', title: 'Recording mode', note: vr.hint(), items: [{ v: 'off', label: 'Off', on: !vr.filming }, { v: 'on', label: 'On', on: vr.filming }] }] : [], { id: 'leave', items: [{ v: 1, label: 'Leave VR' }] }],
   pick: (id, v) => { if (id === 'hour') setNow({ hour: now.hour + v }); else if (id === 'season' || id === 'weather') setNow({ [id]: v }); else if (id === 'sound') hear(v, !sounds.on[v]); else if (id === 'turn') turning(v); else if (id === 'film') filming(v); else renderer.xr.getSession()?.end(); } } }); let vrLast = 0;
-vr.things = things; function vrFrame(t) { const raw = (t - vrLast) / 1000, dt = Math.min(.05, raw > 0 ? raw : .014); vrLast = t; if (!vr.on) return; vr.step(dt); vr.pace(raw); cull.detail = fine.value = vr.detail; const c = renderer.xr.getCamera().cameras[0]; if (c) pixel.value = 2 / (c.projectionMatrix.elements[5] * c.viewport.w); draw(dt); }
+vr.things = things; function vrFrame(t) { const raw = (t - vrLast) / 1000, dt = Math.min(.05, raw > 0 ? raw : .014); vrLast = t; if (!vr.on) return; vr.step(dt); vr.pace(raw); cull.detail = fine.value = vr.detail; if (quest) tufts.userData.share(vr.detail / .45); const c = renderer.xr.getCamera().cameras[0]; if (c) pixel.value = 2 / (c.projectionMatrix.elements[5] * c.viewport.w); draw(dt); }
 const turning = v => { vr.smooth = v === 'smooth'; press('turning', 'r', v); vr.wrist.dirty(); };
 const filming = v => { vr.film(v === 'on'); if (peep) peep.every = vr.filming ? 8 : quest ? 4 : peep.every; press('film', 'f', v); vr.wrist.dirty(); };
 async function enterVR() { sounds.start(); if (view !== 'model') setView('model'); if (mode === 'fly') setMode('walk'); renderer.setAnimationLoop(vrFrame); try { vr.most = quest ? .55 : 1; vr.detail = quest ? .45 : 1; homes.reach = quest ? .6 : 1; await vr.enter(); playing = true; document.body.classList.add('play'); } catch (e) { vr.left(); $('vrnote').textContent = 'The headset did not start VR. Allow it when the browser asks, then try again.'; console.warn(e); } }

@@ -28,7 +28,7 @@ VR needs an `https` address.
 
 ## Trees and surroundings
 
-`grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them.
+`grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `turf.js` sets grass, clover, ferns and fallen leaves on the ground around you (pictures from `tools/tufts.py`) and tells the ground where trunks and shrubs stand, for soil, shade and litter at their feet. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them.
 
 ## Sources
 

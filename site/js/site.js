@@ -1,13 +1,14 @@
 // Everything around the village buildings: ground, neighbours, trees, shrubs, parked cars, playgrounds and lamps.
 import * as THREE from 'three';
 import { SCENE } from '../data/scene.js';
-import { Pen, BASE, V, EXT, groundAt, cellHeight, rnd, range, pick, reseed, image, scan, wind, stillPic, pen2d } from './kit.js';
+import { Pen, BASE, V, EXT, groundAt, cellHeight, rnd, range, pick, reseed, image, loader, scan, wind, stillPic, pen2d } from './kit.js';
 import { TERRAIN } from '../data/scene.js';
 import { grow } from './grow.js';
 import { leaves, conifer, bush } from './crown.js';
 import { carShape, PAINT } from './props.js';
 import { LITE } from './lite.js';
 import { yards } from './yards.js';
+import { turf, nearby, heights, NEAR } from './turf.js';
 import { gilman, entry, GILMAN } from './entry.js';
 import { nordheim, court, dormer, LOOKS } from './nordheim.js';
 
@@ -18,21 +19,24 @@ const LAWN = `vec3 lawnTone(vec2 q,float cold){ float a=n2(q*.16)*.45+n2(q*.55+9
       // ground worn bare in the lawn between buildings F and C (photo)
       float bareAt(vec2 q){ float b=0.; ${[[-27.3, 23.6, 2.3, 1.3, .3], [-24.6, 22.3, 1.5, .8, -.4], [-25.6, 31.6, 1.2, .55, .1], [-21.0, 23.4, 1.3, .45, .3], [-12.6, 27.0, 1.1, .5, 1.1]].map(([x, y, a, f, t]) => `{ vec2 d=q-vec2(${x.toFixed(2)},${(-y).toFixed(2)}); b=max(b,1.25-length(vec2(dot(d,vec2(${Math.cos(t).toFixed(3)},${(-Math.sin(t)).toFixed(3)}))/${(a * 1.1).toFixed(2)},dot(d,vec2(${(-Math.sin(t)).toFixed(3)},${(-Math.cos(t)).toFixed(3)}))/${(f * 1.1).toFixed(2)}))); }`).join(' ')}
         return b>0.?smoothstep(.12,.5,b+(n2(q*2.1)-.5)*.5+(n2(q*7.)-.5)*.35+(n2(q*31.)-.5)*.3):0.; }`;
+// Slopes of several surfaces in one stack of pictures.
+function stack(names) { const N = LITE ? 512 : 1024, d = new Uint8Array(N * N * 4 * names.length); for (let i = 0; i < d.length; i += 4) { d[i] = d[i + 1] = 128; d[i + 2] = d[i + 3] = 255; } const t = new THREE.DataArrayTexture(d, N, N, names.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = LITE ? 2 : 4; let left = names.length;
+  names.forEach((n, i) => loader.load('tex/' + n, ({ image }) => { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.translate(0, N); x.scale(1, -1); x.drawImage(image, 0, 0, N, N); d.set(x.getImageData(0, 0, N, N).data, i * N * N * 4); if (!--left) t.needsUpdate = true; })); return t; }
 export function ground(pits = []) {
   const w = TERRAIN.w, h = TERRAIN.h, p = new Float32Array(w * h * 3), u = new Float32Array(w * h * 2), ix = new Uint32Array((w - 1) * (h - 1) * 6);
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { p.set([EXT[0] + i, cellHeight(i, j), -EXT[3] + j], k * 3); u.set([i / (w - 1), 1 - j / (h - 1)], k * 2); }
   let q = 0; for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; ix.set([a, a + w, a + 1, a + 1, a + w, a + w + 1], q); q += 6; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeVertexNormals();
-  const T = {}; for (const k of ['asphalt', 'concrete', 'grass', 'soil']) T[k] = image(k + '_c.jpg'); const nA = image('asphalt_n.jpg', false), nG = image('grass_n.jpg', false), mask = image('mask.png', false), inten = image('inten.jpg', false);
+  const T = {}; for (const k of ['asphalt', 'concrete', 'grass', 'soil']) T[k] = image(k + '_c.jpg'); const slopes = stack(['asphalt_n.jpg', 'grass_n.jpg', 'concrete_n.jpg', 'soil_n.jpg']), mask = image('mask.png', false), inten = image('inten.jpg', false);
   for (const t of [mask, inten]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; }
   const m = new THREE.MeshStandardMaterial({ roughness: .95, map: mask }), NP = LITE ? 6 : 24, pitA = { value: pitList(pits, p => [...p.x, p.a, p.b]) }, pitB = { value: pitList(pits, p => [p.e[0], -p.e[1], p.f[0], -p.f[1]]) };
   // a headset only looks at the stair pits nearest to you
   if (LITE) { const all = pitA.value.map((a, i) => [a, pitB.value[i]]); ground.near = (x, z) => { all.sort(([a], [b]) => Math.hypot(a.x - x, a.y - z) - Math.hypot(b.x - x, b.y - z)); pitA.value = all.slice(0, NP).map(q => q[0]); pitB.value = all.slice(0, NP).map(q => q[1]); }; ground.near(0, 0); }
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: { value: T.asphalt }, tC: { value: T.concrete }, tG: { value: T.grass }, tS: { value: T.soil }, nA: { value: nA }, nG: { value: nG }, tM: { value: mask }, tI: { value: inten }, leafy: LEAFY, cold: WINTER, pitA, pitB });
+    Object.assign(s.uniforms, { tA: { value: T.asphalt }, tC: { value: T.concrete }, tG: { value: T.grass }, tS: { value: T.soil }, tN: NEAR, nT: { value: slopes }, tM: { value: mask }, tI: { value: inten }, leafy: LEAFY, cold: WINTER, pitA, pitB });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vU;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=position; vU=uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; varying vec2 vU; uniform sampler2D tA,tC,tG,tS,nA,nG,tM,tI; uniform vec4 pitA[${NP}]; uniform vec4 pitB[${NP}]; uniform float leafy, cold; vec4 W;
+      varying vec3 vW; varying vec2 vU; uniform sampler2D tA,tC,tG,tS,tM,tI,tN; uniform highp sampler2DArray nT; uniform vec4 pitA[${NP}]; uniform vec4 pitB[${NP}]; uniform float leafy, cold; vec4 W; float root=0., shut=1., litterK=0.;
 #define TAR .46
 #define PAVE (W.r+W.g*.8)
 #define TRAFFIC (W.r*.6+W.g*.35)
@@ -40,7 +44,9 @@ export function ground(pits = []) {
       ${HASH}
       ${LAWN}`)
       .replace('#include <map_fragment>', `vec2 q=vW.xz; for(int i=0;i<${NP};i++){ vec2 d=q-pitA[i].xy; if(abs(dot(d,pitB[i].xy))<pitA[i].z&&abs(dot(d,pitB[i].zw))<pitA[i].w) discard; } vec2 jit=(vec2(n2(q*5.),n2(q*5.+31.))-.5)*.00012; vec3 k=texture2D(tM,vU+jit).rgb; float laser=texture2D(tI,vU).r; vec3 fk=max(fwidth(k)*.8,vec3(.03));
-      k=vec3(smoothstep(.5-fk.r,.5+fk.r,k.r),smoothstep(.5-fk.g,.5+fk.g,k.g+(n2(q*14.)-.5)*.05),smoothstep(.36,.62,k.b+(n2(q*9.)-.5)*.2)); float soft=n2(q*1.3)*.6+n2(q*4.)*.4; k.b=clamp(k.b*(.75+soft*.5),0.,1.); W=vec4(k.r,k.g*(1.-k.r),k.b*(1.-max(k.r,k.g)),0.); W.a=max(0.,1.-W.r-W.g-W.b);
+      k=vec3(smoothstep(.5-fk.r,.5+fk.r,k.r),smoothstep(.5-fk.g,.5+fk.g,k.g+(n2(q*14.)-.5)*.05),smoothstep(.36,.62,k.b+(n2(q*9.)-.5)*.2)); float soft=n2(q*1.3)*.6+n2(q*4.)*.4; k.b=clamp(k.b*(.75+soft*.5),0.,1.); W=vec4(k.r,k.g*(1.-k.r),k.b*(1.-max(k.r,k.g)),0.); { // around a trunk the lawn gives way to soil in a ragged ring
+        vec2 nr=texture2D(tN,vU).rg; float td=(1.-nr.r)*2.+(n2(q*3.1)-.5)*.55+(n2(q*11.)-.5)*.25; root=smoothstep(.62,.18,td)*step(.01,nr.r); W.b=max(W.b,root*(1.-max(W.r,W.g))); shut=(1.-.55*exp(-(1.-nr.r)*2./.16))*(1.-.38*smoothstep(.35,1.,nr.g)); litterK=max(smoothstep(1.7,.1,td)*step(.01,nr.r)*.34,smoothstep(.2,.9,nr.g)*.16); }
+      W.a=max(0.,1.-W.r-W.g-W.b);
       vec3 a=texture2D(tA,q/3.1).rgb, c, so; { float ag=dot(a,vec3(.33)), big=n2(q*.21)*.6+n2(q*.83)*.4, seam=smoothstep(.035,.0,abs(n2(q*.23+3.)-.5))*smoothstep(.35,.6,n2(q*.7+40.)); a=mix(vec3(ag),a,.4)*vec3(1.03,1.,.95)*(.86+laser*.62)*(.82+.34*big)*(1.-.45*seam)*TAR; // asphalt: worn patches and hairline cracks
         // walks: worn concrete with fine stones showing, a joint every 1.8 m, darker along the edges
         vec2 pq=q*85.; vec2 pi=floor(pq); float pd=9., pt=0.; ${LITE ? '' : 'for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)'}{ ${LITE ? 'int i=0, j=0;' : ''} vec2 g=vec2(i,j); vec2 o=vec2(h2(pi+g),h2(pi+g+17.)); float d=length(g+o-fract(pq)); if(d<pd){pd=d;pt=h2(pi+g+5.);} }
@@ -48,9 +54,9 @@ export function ground(pits = []) {
         so=texture2D(tS,q/1.5).rgb*mix(vec3(.55,.36,.24),vec3(.74,.52,.36),n2(q*11.))*(.62+.6*n2(q*26.)); }
       // lawn: the painted square of blades twice, turned and in another size, changing over in patches so that it never repeats in rows
       vec2 gq=mat2(.79,-.61,.61,.79)*q; vec3 gr=mix(texture2D(tG,q/.9).rgb,texture2D(tG,gq/1.13).rgb,smoothstep(.38,.62,n2(q*1.7)))/vec3(.0713,.1335,.0122); gr=lawnTone(q,cold)*mix(vec3(dot(gr,vec3(.35,.6,.05))),gr,.55); { float ba=W.a>.01?bareAt(q):0.; if(ba>0.) gr=mix(gr,vec3(.225,.165,.105)*(.72+.35*n2(q*19.)+.3*n2(q*63.))*(.85+.3*n2(q*1.9)),ba); }
-      float litt=0.; if(leafy>0.){ vec2 lq=q*9.; vec2 li=floor(lq); float hh1=h2(li), den=leafy*smoothstep(.25,.75,n2(q*.22)*.6+n2(q*1.7)*.4); vec2 lo=fract(lq)-.5-(vec2(h2(li+3.),h2(li+9.))-.5)*.5; float an=hh1*6.28; lo=mat2(cos(an),-sin(an),sin(an),cos(an))*lo; float sh=length(lo*vec2(1.,1.5))-.30-.10*cos(atan(lo.y,lo.x)*5.); litt=step(sh,0.)*step(h2(li+21.),den); vec3 lc=mix(vec3(.42,.20,.045),mix(vec3(.30,.09,.03),vec3(.36,.26,.10),h2(li+33.)),h2(li+12.)); lc*=.7+.6*h2(li+44.); a=mix(a,lc,litt); c=mix(c,lc,litt); gr=mix(gr,lc,litt); so=mix(so,lc,litt); }
-      diffuseColor.rgb=a*W.r+c*W.g+so*W.b+gr*W.a; diffuseColor.rgb*=.92+.16*n2(q*.35);`)
-      .replace('#include <normal_fragment_maps>', `{ vec3 t1=texture2D(nA,q/2.).xyz*2.-1., t2=texture2D(nG,q/.9).xyz*2.-1.; vec3 t=mix(t1*vec3(.7,.7,1.),t2,W.a+W.b*.8); vec3 wn=normalize(vec3(t.x,1.6,-t.y)); normal=normalize(normal+(viewMatrix*vec4(wn-vec3(0,1,0)*wn.y,0.)).xyz*.55); }`); };
+      float litt=0.; if(leafy>0.||litterK>.01){ vec2 lq=q*9.; vec2 li=floor(lq); float hh1=h2(li), den=max(leafy*smoothstep(.25,.75,n2(q*.22)*.6+n2(q*1.7)*.4),litterK*(1.-W.r)); vec2 lo=fract(lq)-.5-(vec2(h2(li+3.),h2(li+9.))-.5)*.5; float an=hh1*6.28; lo=mat2(cos(an),-sin(an),sin(an),cos(an))*lo; float sh=length(lo*vec2(1.,1.5))-.30-.10*cos(atan(lo.y,lo.x)*5.); litt=step(sh,0.)*step(h2(li+21.),den); vec3 lc=mix(vec3(.42,.20,.045),mix(vec3(.30,.09,.03),vec3(.36,.26,.10),h2(li+33.)),h2(li+12.)); lc*=.7+.6*h2(li+44.); a=mix(a,lc,litt); c=mix(c,lc,litt); gr=mix(gr,lc,litt); so=mix(so,lc,litt); }
+      diffuseColor.rgb=a*W.r+c*W.g+so*W.b+gr*W.a; diffuseColor.rgb*=(.92+.16*n2(q*.35))*shut;`)
+      .replace('#include <normal_fragment_maps>', `{ vec3 t=(texture(nT,vec3(q/2.,0.)).xyz*2.-1.)*vec3(.7,.7,1.)*W.r+(texture(nT,vec3(q/.9,1.)).xyz*2.-1.)*W.a+(texture(nT,vec3(q/2.4,2.)).xyz*2.-1.)*W.g+(texture(nT,vec3(q/1.5,3.)).xyz*2.-1.)*vec3(1.5,1.5,1.)*W.b; vec3 wn=normalize(vec3(t.x,1.6,-t.y)); normal=normalize(normal+(viewMatrix*vec4(wn-vec3(0,1,0)*wn.y,0.)).xyz*.8); }`); };
   const M = new THREE.Group(), T0 = 40, B = new THREE.Vector3(); M.name = 'ground'; // in tiles, so that only those in view are drawn
   for (let j0 = 0; j0 < h - 1; j0 += T0) for (let i0 = 0; i0 < w - 1; i0 += T0) { const l = [], t = new THREE.BufferGeometry(); t.boundingBox = new THREE.Box3(); for (let j = j0; j < Math.min(h - 1, j0 + T0); j++) { const a = (j * (w - 1) + i0) * 6, b = (j * (w - 1) + Math.min(w - 1, i0 + T0)) * 6; for (let k = a; k < b; k++) { l.push(ix[k]); t.boundingBox.expandByPoint(B.fromArray(p, ix[k] * 3)); } } for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(l); t.boundingSphere = t.boundingBox.getBoundingSphere(new THREE.Sphere()); const o = new THREE.Mesh(t, m); o.receiveShadow = true; o.name = 'ground'; M.add(o); }
   // the yard behind the low wall by building B, level with its top and falling to the lawn (see pack.py)
@@ -96,18 +102,19 @@ const TINT = { maple: [['#768d4e', '#819858', '#6d8346'], ['#d9a93a', '#e0b84a',
 const BARKS = { maple: ['#a29c94', '#958e86'], oak: ['#7d756c', '#8a8178'], sweetgum: ['#8c8073', '#978b7d'], zelkova: ['#a59a8c', '#998f82'], garden: ['#94897d', '#a39a8e'], poplar: ['#a39a8a'], pine: ['#9a8272', '#8f7b6e'], spruce: ['#8a7468'], fir: ['#7d6c60'], cedar: ['#8d7768'] };
 export function plants(w, group) {
   reseed(99); const K = {}, sets = new Map(), Y = V(0, 1, 0), LEAF = v => new THREE.Color(v).multiplyScalar(1.25), make = k => K[k] ||= /^(fir|cedar|spruce)/.test(k) ? conifer(k) : tree(k.replace(/[ABL]$/, ''), k.endsWith('L') ? 3 : 4);
-  w.kinds = K; for (const [ti, [x, y, h, r, base, pen, tip]] of SCENE.trees.entries()) { if (x === -15.96 || !h) continue; /* only an overhanging branch of the big tree by G: photos show open lawn below */
+  w.kinds = K; w.trunks = []; const low = []; for (const [ti, [x, y, h, r, base, pen, tip]] of SCENE.trees.entries()) { if (x === -15.96 || !h) continue; /* only an overhanging branch of the big tree by G: photos show open lawn below */
     const ever = pen < .3, far = x < -75 || x > 150 || y > 75 || y < -108, slim = r / h, dice = (ti * .618034) % 1, sort = SORT.get(ti) || (ever && h > 7 ? h / r > 2.6 ? ['fir', 'cedar', 'cedar'][ti % 3] : 'pine' : !ever && h > 23 && slim < .28 && x < -36 && y > 30 ? 'poplar' : h < 8 ? slim > .45 ? 'maple' : 'garden' : slim > .40 ? ['maple', 'zelkova', 'maple'][ti % 3] : slim > .27 ? ['oak', 'maple', 'sweetgum'][ti % 3] : dice < .7 ? 'sweetgum' : 'oak');
     const cone = /fir|cedar|spruce/.test(sort), k = cone || sort === 'pine' ? sort : sort === 'poplar' ? 'poplarL' : sort + (far ? 'L' : sort === 'oak' || sort === 'zelkova' ? 'A' : 'AB'[ti % 2]), cell = `${k}|${Math.floor(x / 80)}|${Math.floor(y / 80)}|${cone || sort === 'pine' || ever && h < 8 ? 'e' : 'd'}`; if (!sets.has(cell)) sets.set(cell, []); make(k);
-    const z = -y, R = Math.min(y < -36 && y > -40 && x < 8 && x > -66 ? 3.6 : 99, Math.max(r * 1.12 + .3, cone || sort === 'poplar' ? 0 : Math.min(h * .3, 4.2))) /* the row along the garage wall has no more room */, gy = groundAt(x, z), [green, autumn] = Array.isArray(TINT[sort][0]) ? TINT[sort] : [TINT[sort], TINT[sort]]; sets.get(cell).push([V(x, gy - .12, z), R / K[k].r, h * 1.02 / K[k].h, rnd() * 6.28, ever && sort === 'garden' ? pick(['#5f7442', '#667a45']) : pick(green), pick(autumn), pick(BARKS[sort])]); w.posts.push([x, z, Math.min(.5, .1 + h * .015)]); }
+    const z = -y, R = Math.min(y < -36 && y > -40 && x < 8 && x > -66 ? 3.6 : 99, Math.max(r * 1.12 + .3, cone || sort === 'poplar' ? 0 : Math.min(h * .3, 4.2))) /* the row along the garage wall has no more room */, gy = groundAt(x, z), [green, autumn] = Array.isArray(TINT[sort][0]) ? TINT[sort] : [TINT[sort], TINT[sort]]; sets.get(cell).push([V(x, gy - .12, z), R / K[k].r, h * 1.02 / K[k].h, rnd() * 6.28, ever && sort === 'garden' ? pick(['#5f7442', '#667a45']) : pick(green), pick(autumn), pick(BARKS[sort])]); w.posts.push([x, z, Math.min(.5, .1 + h * .015)]); w.trunks.push([x, z, (K[k].R || .3) * R / K[k].r]); }
   const inst = (geo, mat, list, name, col) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { m.setMatrixAt(i, new THREE.Matrix4().compose(o[0], new THREE.Quaternion().setFromAxisAngle(Y, o[3]), V(o[1], o[2], o[1]))); m.setColorAt(i, col ? col(o) : new THREE.Color(o[4])); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.name = name; group.add(m); return m; };
   const bark = o => new THREE.Color(o[6]);
   for (const [k, l] of sets) { const kind = k.split('|')[0], t = K[kind], ever = k.endsWith('e'); inst(t.wood, w.mats.bark, l, 'wood', bark); if (t.twigs) t.twigs.userData.low?.forEach(l => { if (l.ribbon) l.mat = w.mats.hair; }); if (t.twigs) inst(t.twigs, w.mats.twig, l, 'twigs', kind === 'poplarL' ? () => new THREE.Color('#c9b592') : bark); if (t.hair) inst(t.hair, w.mats.hair, l, 'hair', kind === 'poplarL' ? () => new THREE.Color('#c9b592') : bark).castShadow = false; const lv = inst(t.leaves, w.mats[t.mat], l, 'leaves', o => LEAF(o[4])); if (!ever) { SEASON.push([lv, l.map(o => LEAF(o[4])), l.map(o => LEAF(o[5]).multiplyScalar(1.15))]); lv.visible = false; } }
   // Shrubs: broad leaves, small leaves, and yew or juniper with needles.
   const SORTS = [['garden', 'leaf', 260, .46, ['#74894a', '#7d9150', '#677c42', '#838f52', '#6e7f48']], ['zelkova', 'leaf', 260, .42, ['#7c8f4c', '#8a9a58', '#6d8146', '#75513f']], ['cedar', 'needle', 230, .5, ['#6f7f5c', '#7b8a62', '#69785a']]], shapes = SORTS.map(([k, , n, z]) => bush(k, n, z)), bs = new Map();
-  for (const [x, y, h] of SCENE.shrubs) { if (Math.abs(x - 20) > 135 && rnd() < .5) continue; const q = Math.floor(rnd() * 3), k = `${q}|${Math.floor(x / 60)}|${Math.floor(y / 60)}`; if (!bs.has(k)) bs.set(k, []); const s = Math.max(range(.55, .85), h * range(.42, .55)); bs.get(k).push([V(x, groundAt(x, -y) - .06, -y), s, Math.min(2.4, h + .1, s * 1.7), rnd() * 6.28, pick(SORTS[q][4])]); }
+  for (const [x, y, h] of SCENE.shrubs) { if (Math.abs(x - 20) > 135 && rnd() < .5) continue; const q = Math.floor(rnd() * 3), k = `${q}|${Math.floor(x / 60)}|${Math.floor(y / 60)}`; if (!bs.has(k)) bs.set(k, []); const s = Math.max(range(.55, .85), h * range(.42, .55)); low.push([x, -y, s * .8]); bs.get(k).push([V(x, groundAt(x, -y) - .06, -y), s, Math.min(2.4, h + .1, s * 1.7), rnd() * 6.28, pick(SORTS[q][4])]); }
   for (const [k, l] of bs) if (l.length) inst(shapes[k[0]], w.mats[SORTS[k[0]][1]], l, 'shrub', o => LEAF(o[4]));
   // garden shrubs in the bark beds (placed by hand rule, not surveyed)
+  for (const [x, y, s] of SCENE.beds || []) low.push([x, -y, s * .55]); nearby(w.trunks, low);
   SORTS.forEach(([, mat, , , cols], i) => { const list = (SCENE.beds || []).filter((_, j) => j * 7 % 3 === i).map(([x, y, s0]) => [V(x, groundAt(x, -y) - .05, -y), s0 * .68, s0 * range(.75, 1.2), rnd() * 6.28, pick(cols)]); if (list.length) inst(shapes[i], w.mats[mat], list, 'shrub', o => LEAF(o[4])); });
 }
 // Parked cars. Those of the village stand in their painted stalls (tools/lots.py), the others where the scan has them.
@@ -181,10 +188,10 @@ export function furniture(w) {
   for (const q of SCENE.paths) if (q.k === 'cycleway') for (let i = 0; i + 1 < q.p.length; i++) { const [a, b] = [q.p[i], q.p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], p = new Pen(w, a, u, [u[1], -u[0]]); for (let s = 0; s < L; s += 4) { const e = Math.min(L, s + 2), y = Math.max(groundAt(...p.xz(s, 0)), groundAt(...p.xz(e, 0))) + .02; p.poly('paint', '#c9a63a', [[s, y, -.05], [e, y, -.05], [e, y, .05], [s, y, .05]], [0, 1, 0]); } }
 }
 // Lawn blades around the walker. Placed on the graphics card: every bunch wraps to the square of lawn nearest the viewer and reads the ground plan and height itself.
-export function lawn(mask, pits, N = 42000, side = 14) {
+function lawn(mask, pits, N = 42000, side = 14) {
   reseed(12); const p = [], n = [], c = [], ix = []; for (let k = 0; k < 9; k++) { const a = rnd() * 6.283, x = range(-.07, .07), z = range(-.07, .07), h = range(.018, .046), w = .0024, l = range(-.034, .034), dx = Math.cos(a) * w, dz = Math.sin(a) * w; for (const [X, Y, Z, v] of [[x - dx, 0, z - dz, 0], [x + dx, 0, z + dz, 0], [x + l, h, z + l * .6, 1]]) { p.push(X, Y, Z); n.push(0, 1, 0); c.push(v); } }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('tip', new THREE.Float32BufferAttribute(c, 1)); const o = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) o[i] = rnd(); g.setAttribute('seat', new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = N;
-  const w = TERRAIN.w, h = TERRAIN.h, H = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = cellHeight(i, j); const tH = new THREE.DataTexture(H, w, h, THREE.RedFormat, THREE.FloatType); tH.needsUpdate = true;
+  const tH = heights();
   // Drawn after everything solid and left out of the depth picture: the corner shading would turn every blade into a black speck.
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8, depthWrite: false }); m.onBeforeCompile = s => { Object.assign(s.uniforms, { tM: { value: mask }, tH: { value: tH }, ex: { value: new THREE.Vector4(...EXT) }, t: wind, cold: WINTER, pitA: { value: pitList(pits, p => [...p.x, p.a, p.b]) }, pitB: { value: pitList(pits, p => [p.e[0], -p.e[1], p.f[0], -p.f[1]]) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -199,4 +206,6 @@ export function lawn(mask, pits, N = 42000, side = 14) {
   for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const l = []; for (let k = 0; k < N; k++) if (Math.min(K - 1, o[k * 4] * K | 0) === i && Math.min(K - 1, o[k * 4 + 1] * K | 0) === j) l.push(o[k * 4], o[k * 4 + 1], o[k * 4 + 2], o[k * 4 + 3]); const t = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tip']) t.setAttribute(k, g.attributes[k]); t.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(l), 4)); t.instanceCount = l.length / 4; const m0 = new THREE.Mesh(t, m); m0.frustumCulled = false; m0.receiveShadow = true; m0.name = 'tufts'; m0.renderOrder = 5; m0.userData = { x: i * side / K, z: j * side / K, w: side / K, side }; M.add(m0); }
   return M;
 }
+// All that grows on the ground: cards everywhere, single blades of the lawn as well on a computer.
+export function sward(mask, pits, touch) { const P = { pitA: { value: pitList(pits, p => [...p.x, p.a, p.b]) }, pitB: { value: pitList(pits, p => [p.e[0], -p.e[1], p.f[0], -p.f[1]]) } }, M = turf(mask, P, { hash: HASH, lawn: LAWN, leafy: LEAFY, cold: WINTER }, touch); if (!touch) M.add(...lawn(mask, pits).children); M.name = 'tufts'; return M; }
 const pitList = (pits, f) => Array.from({ length: 24 }, (_, i) => new THREE.Vector4(...(pits[i] ? f(pits[i]) : [1e5, 1e5, 0, 0])));
