@@ -132,7 +132,7 @@ jb.addEventListener('pointerdown', e => { jid = e.pointerId; jb.setPointerCaptur
 function doors(dt) { for (const d of world.doors) { d.g.visible = !d.block || d.block.open; if (!d.g.visible) continue; const near = mode === 'walk' && playing && Math.hypot(pl.x - d.x, pl.z - d.z) < 1.7 && Math.abs(pl.y - d.y) < 1.3 ? 1 : 0; d.open += (Math.max(near, d.hold || 0) - d.open) * (dt === .01 ? 1 : 1 - Math.exp(-dt * 6)); const r = d.turn * d.open; if (LITE && Math.abs(d.g.rotation.y - r) < 1e-4) continue; d.g.rotation.y = r; if (LITE) { d.g.updateMatrix(); d.g.updateMatrixWorld(true); } } }
 // Brightness where you stand and in the next few metres ahead, so a room seen from its window does not turn black.
 function around(p) { let l = 0, n = 0; for (const d of [0, 2, 3.5]) { const v = homes.at(p.x - Math.sin(gaze) * d, p.y, p.z - Math.cos(gaze) * d); if (v) { l += Math.log(v); n++; } } return n ? Math.exp(l / n) : 0; }
-const FINE = touch ? { r: 15, step: 4.5, size: 2048 } : { r: 20, step: 3, size: 4096 };
+const FINE = touch ? { r: 18, step: 7, size: 2048 } : { r: 20, step: 3, size: 4096 };
 const VILLAGE = corners(-85, 112, -1, 17, -84, 92), REGION = corners(-150, 190, -3, 26, -170, 150), BIG = touch || renderer.capabilities.maxTextureSize < 8192 || (navigator.deviceMemory || 8) < 8 ? 4096 : 6144, drawnAt = new THREE.Vector3(1e9, 0, 0);
 // The building you stand in, with some ground round it.
 const around3 = b => b.boxes.flatMap(q => [-1, 1].flatMap(i => [-1, 1].flatMap(j => { const a = i * (q.a + (touch ? 3 : 6)), v = j * (q.v + (touch ? 3 : 6)); return [q.top, q.top - 11].map(y => new THREE.Vector3(q.x + q.e[0] * a - q.e[1] * v, y, q.z + q.e[1] * a + q.e[0] * v)); })));
