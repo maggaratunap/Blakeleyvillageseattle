@@ -34,7 +34,7 @@ export const WXBODY = `float pudM=0.; if(wet+snow>0.){ vec3 pX=cameraPosition+(v
 // Puddles mirror the sky, and the buildings: the mirrored ray is followed over the picture of heights until it runs into something. The trees are not in that picture; an uneven dark line above the horizon stands for them.
 export const PUDDLE = `
 #ifdef PAVE
-if(pudM>.01){ vec3 pW=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); rW.y=max(rW.y,.02); float s=.5, was=0., hit=0.; for(int i=0;i<${LITE ? 8 : 13};i++){ vec3 a=pW+rW*s; if(texture2D(topT,(a.xz-topO.xy)*topO.zw).r>a.y+.15){ hit=1.; break; } was=s; s*=${LITE ? 1.75 : 1.4}; }
+${LITE || matchMedia('(pointer:coarse)').matches ? '' : 'if(rtOn>.5) radiance*=1.-pudM; else '}if(pudM>.01){ vec3 pW=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); rW.y=max(rW.y,.02); float s=.5, was=0., hit=0.; for(int i=0;i<${LITE ? 8 : 13};i++){ vec3 a=pW+rW*s; if(texture2D(topT,(a.xz-topO.xy)*topO.zw).r>a.y+.15){ hit=1.; break; } was=s; s*=${LITE ? 1.75 : 1.4}; }
   float wall=hit*smoothstep(60.,30.,s); radiance=mix(radiance,mix(giS*mix(vec3(.30,.315,.28),vec3(1.1),smoothstep(-.03,.07,rW.y-.16-.26*wn(vec2(atan(rW.x,rW.z)*7.+pW.x*.05,3.))-.08*wn(vec2(atan(rW.x,rW.z)*38.,9.)))),giS*vec3(.20,.195,.19),wall)*1.15,pudM); }
 #endif
 `;

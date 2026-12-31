@@ -106,7 +106,7 @@ export function windowGlass() { const m = new THREE.MeshPhysicalMaterial({ verte
           vec3 wl=mix(vec3(.62,.58,.50),vec3(.50,.54,.55),r1), c=tt.y==t1?(d.y>0.?vec3(.70):mix(vec3(.26,.17,.10),vec3(.30,.28,.25),r2)):wl; if(tt.z==t1){ vec2 q=(h.xy-vec2(.6+r2*1.2,.0)); if(q.x>0.&&q.x<.9&&q.y<2.05) c*=.45; vec2 pc=h.xy-vec2(2.+r1*.5,1.55); if(abs(pc.x)<.35&&abs(pc.y)<.25) c=mix(vec3(.20,.25,.32),vec3(.45,.25,.15),r2); } if(h.y<.85&&(tt.x==t1)&&h.z>.6&&h.z<2.6) c=mix(vec3(.12,.13,.16),vec3(.30,.20,.13),r2);
           float day=mix(.15,.022,smoothstep(0.,R.z*.8,h.z))*(1.-night*.93), on=step(.52,hr(id+7.)); glow=c*(vec3(.80,.90,1.)*day+on*night*vec3(1.25,.80,.42)*mix(.7,1.,h.y/R.y)); diffuseColor.rgb=vec3(.004);
           vec4 A; float f; if(peep(A,f)){ vec3 q=vP-A.xyz; glow=mix(glow,lookin(vec3(dot(q,tx),q.y,-dot(q,F)),vec3(d.xy,max(d.z,.02)),A.w)*.68,f); } }`)
-      .replace('#include <opaque_fragment>', 'outgoingLight*=1.-.5*shown; outgoingLight+=glow*(1.-.6*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'glass'; return m; }
+      .replace('#include <opaque_fragment>', '{ float hold=1.-.5*shown; outgoingLight*=hold; reflectedLight.directDiffuse*=hold; reflectedLight.directSpecular*=hold; reflectedLight.indirectDiffuse*=hold;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularDirect*=hold;\n#endif\n} outgoingLight+=glow*(1.-.6*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'glass'; return m; }
 // How each material grows old outdoors, see age.js.
 const AGE = { siding: 1, paint: 2, timber: 3, concrete: 4, plaster: 4, brick: 4, shingle: 6, metal: 7 };
 export const wearT = { value: null };
