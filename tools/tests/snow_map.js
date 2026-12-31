@@ -1,0 +1,1 @@
+(()=>{const L=level,r={};let o='';for(let z=-88;z<96;z+=4){let s='';for(let x=-84;x<112;x+=2){const g=L.push?0:0,b=L.indoors(x,z)?'#':L.inG(x,z)?'%':0;let c=b;if(!c){const gy=L.support(x,z,-50),gg=L.world&&0;c=L.yard(x,z)?(L.lot(x,z)?':':'.'):(L.lot(x,z)?'L':'x')}s+=c;r[c]=(r[c]||0)+1}o+=s+'\n'}console.log(o);return [o,r]})()

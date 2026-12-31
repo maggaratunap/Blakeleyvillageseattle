@@ -11,6 +11,9 @@ export const WXBODY = `float pudM=0.; if(wet+snow>0.){ vec3 pX=cameraPosition+(v
   #ifdef CAR
   open*=1.-vSurf.w;
   #endif
+  #ifdef BARE
+  open=0.;
+  #endif
   if(wet>0.){ float w=wet*open, up=smoothstep(.15,.85,gX.y); diffuseColor.rgb*=1.-w*mix(.18,.52,up); roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.55),w*up);
     #ifdef PAVE
     { float pn=wn(pX.xz*.37+7.)*.52+wn(pX.xz*1.1)*.33+wn(pX.xz*3.7)*.15, flat_=smoothstep(.985,.997,gX.y), k=PAVE*w*flat_, pd=smoothstep(.632,.648,pn)*smoothstep(.45,.6,k), rim=smoothstep(.53,.635,pn)*k; pudM=pd; diffuseColor.rgb*=1.-.28*rim-.30*pd; roughnessFactor=mix(mix(roughnessFactor,.32,rim*.8),.03,pd);

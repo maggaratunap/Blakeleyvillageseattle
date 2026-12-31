@@ -7,7 +7,7 @@ A walkable 3D model of Blakeley Village, 4747 30th Ave NE, Seattle, as it stood 
 
 ## Controls
 
-- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds); `[` and `]` change the hour. E picks up what the yellow dot marks, puts it down again, and works the kitchen shutter; a click throws.
+- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds, graphics); `[` and `]` change the hour. E picks up what the yellow dot marks, puts it down again, and works the kitchen shutter; a click throws.
 - **Phone:** the stick to move, drag to look, the Settings button for the rest. Tap small things to pick them up.
 - **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you. Tap the band on the left wrist for the menu. Tap the watch on the right wrist to change the hour, or pinch its rim and turn it. Pinch a small thing to pick it up, open the fingers to let go or throw; the right hand also fetches what it points at.
 - **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn, the grips to pick things up, X for the menu (point at it with the right controller and press the trigger), A and B to change the hour.
@@ -25,6 +25,18 @@ VR needs an `https` address.
 ## Things that move
 
 `grab.js` lets you pick up, carry and throw the small things in the homes and three balls outside (`balls.js`), and moves the kitchen shutter of the community center. `aloft.js` has the crows (fall), the gulls (spring and summer) and the airliner with its contrail. `steady.js` calms the headset's hand tracking where one hand hides the other. `sound.js` plays the ambience, the calls and a footstep for each kind of ground.
+
+## Sky
+
+The clouds are computed, not drawn or photographed. `tools/skynoise.py` makes a volume of tiling noise, `tools/cloud.c` marches rays through it (heaps of cloud with thin ice cloud above, or a closed deck for gray days) and works out how much sun and sky light reaches the eye, and `tools/sky.py` does so for each of the 48 daylight hours: `site/data/sky_<season>_<part>.bin`. The page loads the three hours around the chosen one and colours them (`air.js`).
+
+## Graphics
+
+On a computer the settings have Low, Medium and High (`LEVELS` in `main.js`): the size of the picture, the smoothing of edges, contact shade, the second shadow picture, and how far grass and full trees reach. Until you pick one, the page steps down by itself when it is slow, and it remembers your choice.
+
+## Snowmen
+
+`snowman.js`: in winter, while it snows, roll balls on any open ground except the parking lots and drives, stack them, and add stones, a carrot, sticks, a hat and a scarf. On a computer E does each step; in a headset, pinch low at the snow, push, lift and stack. They are kept in the browser.
 
 ## Light and air
 
@@ -56,7 +68,7 @@ U Village's parking garage follows the scan, not the map: OpenStreetMap has its 
 
 - Scan: King County 2021 lidar, USGS 3DEP. Aerial photo: USDA NAIP 2017, via USGS.
 - Maps: © OpenStreetMap contributors, ODbL.
-- Surfaces and clouds: Poly Haven, CC0. Furniture: Mint, CC0.
+- Surfaces: Poly Haven, CC0. Furniture: Mint, CC0.
 - Parked cars: [OpenX Assets](https://github.com/vevalabs/openx-assets) by Dogan Ulus, after models by [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky), [Armored Wave](https://sketchfab.com/armoredwave), [razor24](https://sketchfab.com/razor24) and [wintrez](https://sketchfab.com/wintrez), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: hidden parts removed, simplified, recoloured, plain plates (`tools/carsource.py`, `carseen.py`, `carpack.py`, `carlod.mjs`).
 - Sounds from Freesound, all CC0 (`tools/sound.py`, `tools/sound2.py`; `tools/hush.py` takes the songbirds out): [children in a playground by acollier123](https://freesound.org/s/242920/), [crowd chatter by Psykophobia](https://freesound.org/s/608996/), [day by conleec](https://freesound.org/s/149936/), [night by Federico_Casazza](https://freesound.org/s/539817/), [rain by ericnorcross81](https://freesound.org/s/573220/), [crow by qubodup](https://freesound.org/s/182090/), [crows by TRP](https://freesound.org/s/616975/), [crow by mudflea2](https://freesound.org/s/708181/), [gulls by kyles](https://freesound.org/s/637813/), [gulls by genghisattenborough](https://freesound.org/s/744592/), [airliner by CHallSmith](https://freesound.org/s/870469/), [concrete by JohnsonBrandEditing](https://freesound.org/s/244310/), [asphalt by tonu.muzic](https://freesound.org/s/877222/), [grass by ChloePieterse](https://freesound.org/s/764531/), [bark by pawsound](https://freesound.org/s/154849/), [wooden deck by PMarcy](https://freesound.org/s/399309/), [wooden stairs by RutgerMuller](https://freesound.org/s/51151/), [carpet by LewisEmmott5](https://freesound.org/s/732573/), [hard floor by SpliceSound](https://freesound.org/s/170506/), [snow by lwdickens](https://freesound.org/s/263490/).
 - Hand and controller shapes: WebXR Input Profiles, MIT (`site/vr/LICENSE.md`).

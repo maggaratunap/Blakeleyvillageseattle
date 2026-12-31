@@ -7,7 +7,7 @@ const card = (w, h, W, H) => { const c = document.createElement('canvas'); c.wid
 const text = (x, s, px, py, size, col, weight = 600, align = 'left') => { x.font = `${weight} ${size}px ${F}`; x.fillStyle = col; x.textAlign = align; x.textBaseline = 'middle'; x.fillText(s, px, py); };
 const NEAR = .018, OFF = .032, SLACK = .01; // a finger this close to a panel presses it, and has to back off this far before the next press; a tap may miss the edge by SLACK
 const HANDS = [0, .055, .05], GRIPS = [0, .045, .1], KEEP = 500; // where band and watch float, seen from the wrist: well clear of the arm, so that a real finger can get to them; and for how many ms they stay when the cameras lose a hand behind the other one
-const TALL = LITE ? 1090 : 960; // height of the menu's picture; its width is 736
+const TALL = LITE ? 1130 : 1000; // height of the menu's picture; its width is 736
 export class Wrist {
   // api: rows() for the menu, pick(row, value), time() { hour, clock, day, el }, setHour(h), leave()
   constructor(rig, api) { Object.assign(this, { rig, api, open: false, old: { band: 1, watch: 1, menu: 1 }, prev: {}, seen: {}, touch: { menu: null, band: null, watch: null }, hot: [], twist: null, busy: { left: false, right: false }, near: { left: 0, right: 0, menu: 0 }, held: { left: new Follow(), right: new Follow() }, stay: new Follow(), rest: 0, head: V(0, 1.6, 0) });
