@@ -49,8 +49,8 @@ export class Snowmen {
     // so that a headset gets the shaders ready before they are needed
     const m = this.model(1), one = new THREE.Mesh(new THREE.BoxGeometry(.01, .01, .01), this.bits); one.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72), 3)); one.receiveShadow = m.receiveShadow = true; this.spare = new THREE.Group(); this.spare.add(m, one); this.spare.position.y = -50; g.add(this.spare); }
   model(i) { const m = new THREE.Mesh(this.shapes[i % 3], this.snow); m.castShadow = true; m.receiveShadow = true; return m; }
-  // season, weather: when snow lies one can build; what stands stays till the end of winter.
-  set(season, weather) { this.lies = weather === 'snow'; this.group.visible = season === 'winter'; this.strip.visible = this.lies; if (!this.lies) this.leave(); if (season !== 'winter') { for (const b of this.loose.splice(0)) this.drop(b); this.laid = 0; this.strip.geometry.setDrawRange(0, 0); } for (const m of this.men) m.post[2] = this.group.visible ? m.solid : -9; }
+  // white: when snow lies one can build; what stands stays till the end of winter.
+  set(season, white) { this.lies = white; this.group.visible = season === 'winter'; this.strip.visible = this.lies; if (!this.lies) this.leave(); if (season !== 'winter') { for (const b of this.loose.splice(0)) this.drop(b); this.laid = 0; this.strip.geometry.setDrawRange(0, 0); } for (const m of this.men) m.post[2] = this.group.visible ? m.solid : -9; }
   drop(b) { b.mesh.removeFromParent(); b.shade.removeFromParent(); }
   // ---- a ball on the ground
   begin(x, z) { if (!this.may(x, z)) return null; const b = { r: START, x, z, y: 0, way: 0, q: new THREE.Quaternion().random(), k: Math.random() * 3 | 0, last: null }; b.mesh = this.model(b.k); b.shade = new THREE.Mesh(this.flat, this.dark); b.shade.renderOrder = 1; this.group.add(b.mesh, b.shade); this.lay(b); return b; }

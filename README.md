@@ -7,8 +7,8 @@ A walkable 3D model of Blakeley Village, 4747 30th Ave NE, Seattle, as it stood 
 
 ## Controls
 
-- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds, graphics); `[` and `]` change the hour. E picks up what the yellow dot marks, puts it down again, and works the kitchen shutter; a click throws.
-- **Phone:** the stick to move, drag to look, the Settings button for the rest. Tap small things to pick them up.
+- **Computer:** W A S D to move, mouse to look, Shift to go faster. M opens the settings while you walk (hour, season, weather, sounds, graphics); `[` and `]` change the hour. E picks up what the yellow dot marks, puts it down again, and works the kitchen shutter; a click throws. At a laptop E sits you down to write and Q picks the laptop up; Esc gets you up again.
+- **Phone:** the stick to move, drag to look, the Settings button for the rest. Tap small things to pick them up, and a laptop to write.
 - **Quest, hands:** pinch with the left hand and drag to walk; pinch with the right hand and drag sideways to turn. Keep the palms turned away from you. Tap the band on the left wrist for the menu. Tap the watch on the right wrist to change the hour, or pinch its rim and turn it. Pinch a small thing to pick it up, open the fingers to let go or throw; the right hand also fetches what it points at.
 - **Quest, controllers:** left stick to walk, hold the left trigger to go faster, right stick to turn, the grips to pick things up, X for the menu (point at it with the right controller and press the trigger), A and B to change the hour.
 
@@ -36,9 +36,17 @@ On a computer the settings have Low, Medium, High and Max (`LEVELS` in `main.js`
 
 Max adds two things. `volume.js` marches the same clouds as `tools/cloud.c` in the graphics chip, a tile of the sky per picture, so that they drift and change; the sunlight dims when one passes the sun. `trace.js` traces rays through the solid parts of the village (about 1.15 million triangles, sorted by `bvh.js` when Max is first chosen): toward the sun, around each surface for bounced light, and mirrored in windows, car paint and puddles. Leaves, trunks and cars are not among the triangles; their shadows come from the shadow pictures and their mirror images from the picture of the surroundings. All of it runs in ordinary shaders, since a browser gives no access to a card's ray tracing cores.
 
+## Rain and snow
+
+`weather.js`: in rain the ground, plants, bark and boards turn darker and shinier where the sky reaches them, drops hang in grass and leaves near you, and paving carries a film of water that mirrors the sky and the buildings, with puddles in the dips. Snow is a switch of its own: it goes with a clear or a cloudy sky in winter, not with rain.
+
+## Writing at the laptops
+
+`thesis.js`: any laptop in the homes and the community center can be written on. Pick a term paper, a thesis or a dissertation and one of three made-up subjects, then type the text (computer) or tap the words that come next (phone, headset) before the deadline. Mistakes, silence and messages cost focus, focus makes the grade, and a dissertation ends with a defense. Unfinished work is kept in the browser. `tools/tests/thesistest.cjs` plays it from start to end.
+
 ## Snowmen
 
-`snowman.js`: in winter, while it snows, roll balls on any open ground except the parking lots and drives, stack them, and add stones, a carrot, sticks, a hat and a scarf. On a computer E does each step; in a headset, pinch low at the snow, push, lift and stack. They are kept in the browser.
+`snowman.js`: in winter, while snow lies, roll balls on any open ground except the parking lots and drives, stack them, and add stones, a carrot, sticks, a hat and a scarf. On a computer E does each step; in a headset, pinch low at the snow, push, lift and stack. They are kept in the browser.
 
 ## Light and air
 
