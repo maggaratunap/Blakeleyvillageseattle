@@ -40,11 +40,17 @@ Round the walker, computers draw a second, finer picture of the shadows (`near()
 
 A phone builds all rooms and prepares its shaders while loading (`upfront()` in `main.js`), draws the shadows once an hour and sends new room light to the graphics chip in slices. `tools/phone.cjs` times a walk as a phone sees it.
 
+## Buildings
+
+`site/js/village.js` builds the houses from the scan and from Street View pictures of 2021 and 2025. The townhomes (A to F and H) come in two kinds: pairs under 10 m wide have a wide sliding door to the garden, wider ones a door, a picture window and an upper floor that stands out over them. `backSide()` makes the garden side: the roof that reaches out 1.4 m and steps back at the joints, a shed for every two homes with a storage closet for each, the walls between the patios, and the patios (`PATIO`). `tools/patio.py` paints those into the ground plan so that no grass grows on them (`patio.json` is the list as the page has it), and `bank()` in `kit.js` brings the lawn up to them. The flats (G, J and K) have storage towers between the balconies (`storeTower()`), and K a small side building. Heights of ridges, eaves, sheds and towers are the scan's; which homes have which door colour, what stands on the patios and what lies in the closets is made up unless a picture shows it.
+
 ## Trees and surroundings
 
 `grow.js` grows each tree's branches to the height and width the scan shows, and `crown.js` sets sprays of leaves on the twigs. `tools/leaves.py` models those sprays leaf by leaf. `turf.js` sets grass, clover, ferns and fallen leaves on the ground around you (pictures from `tools/tufts.py`) and tells the ground where trunks and shrubs stand, for soil, shade and litter at their feet. `yards.js` has the bin yards, `nordheim.js` the student housing to the west, `entry.js` the way in from 30th Avenue, and `play.js` the two play structures. `tools/lots.py` lays out the parking lots and the ground around them. Where a neighboring building stands close, `lean.js` presses the crown together along the wall, so no branch goes through it.
 
 U Village's parking garage follows the scan, not the map: OpenStreetMap has its north wall 2.4 m too close to the drive. The openings in its walls are a guess.
+
+`uvillage.js` is the edge toward University Village along NE 49th St: the brick front of the garage building with the store above the parking, the dark store and the parking deck across the street, the white curb, both fences, the gate, the green sign, lamp posts and the street trees that the scan runs together. `trailside.js` is the west edge: the ramp to the Burke-Gilman Trail with its pipe rails and timber wall, the ivy, and the red hedge. `hotel.js` is the hotel behind that hedge. Places and heights are from the 2021 scan (walls, roof edges, gables, curb, fences, walks, ramp); colours, windows and rails follow Street View pictures of 2021 and 2025, and repeat where no picture shows a wall. Shops carry no names. `tools/patio.py` draws the walks, the ramp, the planting strip and the patios into the ground plan `site/tex/mask.png`; it runs after `tools/lots.py`.
 
 ## Sources
 

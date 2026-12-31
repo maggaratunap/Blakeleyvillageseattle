@@ -40,7 +40,7 @@ export function leaves(t, kind, o) { const aim = (d, droop) => { const e = d.clo
 const FIRS = { // height, crown radius, first bough, spacing, boughs a ring, bend (rise, sag, lift), side sprays: angle, hang; spray size
   spruce: { h: 20, r: 4.4, y0: 1.2, gap: .46, m: 5, bend: [.02, -.62, .42], side: .95, hang: .75, z: .98, top: .86, col: '#7d8f86' },
   fir: { h: 20, r: 3.9, y0: 2.4, gap: .50, m: 5, bend: [.22, -.46, .30], side: .9, hang: .35, z: 1.02, top: .8 },
-  cedar: { h: 20, r: 3.7, y0: .9, gap: .40, m: 5, bend: [.30, -1.15, .62], side: .75, hang: .85, z: 1.0, top: .74 } };
+  cedar: { h: 20, r: 3.7, y0: 1.7, gap: .40, m: 5, bend: [.30, -1.15, .62], side: .62, hang: 1.9, z: 1.0, top: .74 } };
 export function conifer(kind) { const F = FIRS[kind], wood = new Tubes(), woodFar = new Tubes(), limbs = new Ribbons(), near = [], mid = [], stem = [], R = []; let x = 0, z = 0; const n = 14, at = y => { const t = min(n - .001, y / F.h * n), i = floor(t); return stem[i].clone().lerp(stem[i + 1], t - i); };
   for (let i = 0; i <= n; i++) { stem.push(V(x, F.h * i / n, z)); x += range(-.05, .05); z += range(-.05, .05); R.push(.30 * Math.pow(1 - i / n, .9) + .012); } { const { feet, flare } = footOf(.8), r = R[0], P = [...FOOT.map(y => stem[0].clone().setY(y)), ...stem.slice(1)]; wood.add(P, [...WIDE.map(v => v * r), ...R.slice(1)], 14, [...DARK, ...R.slice(1).fill(1)], (i, a) => flare(P[i].y, a)); roots(wood, stem[0], r, feet); } woodFar.add([stem[0], stem[n]], [R[0], .02], 4, 1);
   let turn = 0; for (let y = F.y0, k = 0; y < F.h - .25; y += F.gap * range(.8, 1.2) * (1 - .45 * y / F.h), k++) { const t = y / F.h, prof = Math.pow(1 - t, F.top) * (1 - .35 * exp(-(y - F.y0) * .7)), m = t > .93 ? 3 : F.m; turn += 1.3;

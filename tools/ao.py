@@ -3,11 +3,13 @@
 # Reads gi.f32 (gidump.cjs); writes site/tex/ao.webp (layers side by side), site/tex/ao_g.webp and site/data/ao.js.
 import numpy as np,cv2,json,time
 from numba import njit,prange
-from planes import ground
 from scipy import ndimage as ndi
 T0=time.time(); lap=lambda s:print(f'{time.time()-T0:5.1f}s {s}',flush=True)
 S=json.load(open('scene.json')); T=np.fromfile('gi.f32','f4').reshape(-1,13); kind=T[:,12].astype(int); T=T[kind!=99,:9].reshape(-1,3,3).astype('f4')
 C=1/3; LO=np.array([-76,-3.0,-62.]); N=(np.array([98+76,14,86+62])/C).round().astype(int); N[0]=(N[0]+3)//4*4; R=1.6 # box of the village
+from scipy import ndimage as _nd
+_e=S['ext']; _g=np.fromfile('gi_ground.f32','f4').reshape(round(_e[3]-_e[1])+1,-1)
+def ground(x,y): return _nd.map_coordinates(_g,[_e[3]-np.asarray(y),np.asarray(x)-_e[0]],order=1,mode='nearest')+12
 # the ground belongs to what blocks light: two triangles a metre
 x0,y0,x1,y1=S['ext']; gx=np.arange(LO[0]-3,LO[0]+N[0]*C+3.5); gz=np.arange(LO[2]-3,LO[2]+N[2]*C+3.5); GX,GZ=np.meshgrid(gx,gz); GH=ground(GX.ravel(),-GZ.ravel()).reshape(GX.shape)-12
 P=np.dstack([GX,GH,GZ]).astype('f4'); g=np.concatenate([np.stack([P[:-1,:-1],P[1:,:-1],P[1:,1:]],2).reshape(-1,3,3),np.stack([P[:-1,:-1],P[1:,1:],P[:-1,1:]],2).reshape(-1,3,3)])

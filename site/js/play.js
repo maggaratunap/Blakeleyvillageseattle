@@ -166,15 +166,20 @@ function hydrant(k) { const G = '#1d4f40', O = '#c98a3a'; k.rod('coat', G, [0, -
 // ---- swings: two posts, a green beam, two belt seats on chains
 function swings(k) {
   const W = 1.72, H = 2.56; for (const s of [-1, 1]) { k.post(s * W, 0, 2.74, BRONZE, .07); k.rod('coat', GREEN, [s * (W - .07), H, 0], [s * (W - .16), H, 0], .066, 20); if (k.fine) for (const a of [0, PI / 2, PI, PI * 1.5]) k.bolt([s * (W - .115), H + cos(a) * .066, sin(a) * .066], [0, cos(a), sin(a)], .012); } k.rod('coat', GREEN, [-W, H, 0], [W, H, 0], .048, 22);
-  for (const [x, lean] of [[-.72, .05], [.72, -.03]]) { const half = .27, top = H - .1, low = .74;
+  for (const [x, lean] of [[-.72, .05], [.72, -.03]]) belt(k, H, x, lean, .74);
+}
+// one belt seat on its two chains
+function belt(k, H, x, lean, low) { { const half = .27, top = H - .1;
     for (const s of [-1, 1]) { const X = x + s * half; // hanger: strap round the beam, swivel, pin
       k.rod('steel', '#8d9397', [X - .02, H, 0], [X + .02, H, 0], .054, 18); if (k.fine) { for (const e of [-1, 1]) k.box('steel', '#8d9397', X - .016, X + .016, H - .115, H - .04, e * .014 - .004, e * .014 + .004); k.rod('steel', '#c4c8cb', [X, H - .09, -.03], [X, H - .09, .03], .007, 8); k.bolt([X, H - .09, .03], [0, 0, 1], .012).bolt([X, H - .09, -.03], [0, 0, -1], .012); }
       const A = V(X, top, 0), B = V(x + s * .232, low, lean * (top - low) / .9), d = B.clone().sub(A), n = k.fine ? Math.round(d.length() / .031) : 0, q = new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), d.clone().normalize()); if (!n) k.rod('steel', '#7d8386', A.toArray(), B.toArray(), .006, 10);
       for (let i = 0; i < n; i++) { const g = new THREE.TorusGeometry(.0105, .0031, 4, 9); g.scale(1, 1.85, 1); if (i & 1) g.rotateY(PI / 2); g.applyQuaternion(q); const o = A.clone().addScaledVector(d, (i + .5) / n); g.translate(o.x, o.y, o.z); k.geo('steel', '#9a9fa2', g); }
       // bright link and steel triangle that holds the belt
       const z = B.z, e = [x + s * .225, low - .17]; k.pipe('steel', '#dfe2e4', [[B.x, low + .02, z], [B.x + .012, low - .005, z], [B.x, low - .03, z], [B.x - .012, low - .005, z]], .005, { steps: 16, seg: 7, closed: true }); for (const w of [-1, 1]) k.rod('steel', '#b9bec1', [B.x, low - .028, z], [e[0], e[1], z + w * .062], .0055, 9); k.rod('steel', '#b9bec1', [e[0], e[1], z - .066], [e[0], e[1], z + .066], .0065, 9); }
-    const z = lean * (H - .1 - low) / .9, m = k.n(18, 8), belt = Array.from({ length: m + 1 }, (_, i) => { const t = i / m * 2 - 1; return [x + t * .23, low - .17 - .115 * (1 - Math.abs(t) ** 2.4), z]; }), prof = [[-.085, -.004], [-.078, -.009], [.078, -.009], [.085, -.004], [.085, .004], [.078, .009], [-.078, .009], [-.085, .004]]; k.sweep('rubber', '#1b1c1f', belt, ccw(prof), m, { crease: .9 }); if (k.fine) { for (const s of [-1, 1]) for (const w of [-.05, .05]) k.bolt([x + s * .19, low - .2 + .012 - .025, z + w], [-s * .55, 1, 0], .009); k.box('plastic', '#d8d9d6', x - .2, x - .155, low - .215, low - .212, z - .03, z + .03); } }
+    const z = lean * (H - .1 - low) / .9, m = k.n(18, 8), line = Array.from({ length: m + 1 }, (_, i) => { const t = i / m * 2 - 1; return [x + t * .23, low - .17 - .115 * (1 - Math.abs(t) ** 2.4), z]; }), prof = [[-.085, -.004], [-.078, -.009], [.078, -.009], [.085, -.004], [.085, .004], [.078, .009], [-.078, .009], [-.085, .004]]; k.sweep('rubber', '#1b1c1f', line, ccw(prof), m, { crease: .9 }); if (k.fine) { for (const s of [-1, 1]) for (const w of [-.05, .05]) k.bolt([x + s * .19, low - .2 + .012 - .025, z + w], [-s * .55, 1, 0], .009); k.box('plastic', '#d8d9d6', x - .2, x - .155, low - .215, low - .212, z - .03, z + .03); } }
 }
+// the T-shaped swing by the red hedge: two gray posts side by side, a beam, a seat to each side, one hung higher (Street View 2021)
+function swingT(k) { const H = 2.42, C = '#8d9294'; for (const s of [-1, 1]) k.post(s * .15, 0, H + .06, C, .05); k.rod('coat', C, [-1.33, H, 0], [1.33, H, 0], .045, 20); for (const s of [-1, 1]) { k.rod('coat', '#7d8284', [s * 1.33, H, 0], [s * 1.36, H, 0], .052, 18); k.rod('coat', '#7d8284', [s * .09, H, 0], [s * .21, H, 0], .064, 18); } k.rod('coat', C, [-.15, 1.3, 0], [.15, 1.3, 0], .03, 12); belt(k, H, -.8, .02, .72); belt(k, H, .8, -.04, .95); }
 // ---- toddlers' hoops. The board stands at z = 0, the rim in front of it
 const arched = (w, h, r) => round(-w / 2, w / 2, 0, h, [.05, .05, r, r]);
 function hoopFlat(k) { // light blue box post bent forward, grey foot; seen from behind in the photo
@@ -192,7 +197,7 @@ function tricycle(k) { const R = '#cf2f2b', Y = '#e8b81f', G = '#1f7a45', wheel 
   k.pipe('coat', Y, [[-.17, .53, .1], [-.13, .54, .15], [0, .5, .175], [.13, .54, .15], [.17, .53, .1]], .01, { steps: 20, seg: 8 }); for (const s of [-1, 1]) { k.rod('rubber', '#1c1c1e', [s * .13, .54, .14], [s * .185, .528, .08], .014, 10); k.rod('steel', GREY, [s * .02, .13 + s * .05, .27], [s * .1, .13 + s * .05, .27], .007, 8); k.box('plastic', '#1c1c1e', s * .085 - .035, s * .085 + .035, .115 + s * .05, .145 + s * .05, .24, .3, .008); }
   k.box('plastic', G, -.1, .1, .29, .325, -.17, .05, .015); k.at([0, .3, -.16], 0, () => k.board('plastic', G, round(-.095, .095, 0, .17, [.02, .02, .06, .06]), .025), -.25); k.rod('coat', R, [0, .2, -.09], [0, .3, -.08], .014, 10); }
 
-const KINDS = { climber, tower, fort, seat, rack, hydrant, swings, hoopFlat, hoopRound, tricycle };
+const KINDS = { swingT, climber, tower, fort, seat, rack, hydrant, swings, hoopFlat, hoopRound, tricycle };
 // Places every piece; blocks the walker where one would bump into it.
 export function play(w, group) {
   const mats = materials(w), make = (kind, x, z, ry, y = groundAt(x, z)) => { const [fine, far] = [true, false].map(f => { const k = new Piece(f); KINDS[kind](k); return k.meshes(); }), low = Object.fromEntries(far), M = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), P = (a, b) => V(a, 0, b).applyMatrix4(M);
@@ -203,6 +208,7 @@ export function play(w, group) {
   // blue and yellow playground, after the scan and two photos
   make('fort', 65, 65, 0)([0, 0, .62], [0, -1.2, .6], [1.06, 0, .45], [2.1, 0, .62], [-.95, -.1, .3], [-1.45, -.3, .3], [-2.0, -.55, .3], [-.14, 1.2, .3], [-.14, 1.7, .3], [2.1, 1.0, .3], [2.1, 1.6, .3], [2.1, 2.05, .28], [3.2, 0, .35], [1.1, -1.2, .35], [1.6, -1.2, .3], [.12, -2.05, .25]);
   make('seat', 68.55, 62.9, -PI / 2 - .12)([-.5, 0, .35], [.5, 0, .35]); make('hydrant', 72.9, 69.2, -1.2)([0, 0, .18]); make('rack', 73.6, 70.7, PI / 2)([-.9, 0, .2], [-.4, 0, .2], [.1, 0, .2], [.5, 0, .2], [.95, 0, .2]);
+  make('swingT', -60.8, -57.3, Math.atan2(.95, -.3))([-.15, 0, .16], [.15, 0, .16], [-.8, 0, .25], [.8, 0, .25]);
   make('swings', -18.31, -28.37, 61.1 * deg)([-1.72, 0, .16], [1.72, 0, .16], [-.72, .03, .26], [.72, 0, .26]);
   for (const [kind, x, z, ry, r] of w.toys) make(kind, x, z, ry)([0, 0, r]);
 }

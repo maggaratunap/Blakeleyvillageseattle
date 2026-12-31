@@ -8,7 +8,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { night, pixel, fine, windowGlass, World, makeMaterials, scan, groundAt, image, manager, wind, EXT } from './kit.js';
 import { buildVillage } from './village.js';
 import { play } from './play.js';
-import { ground, neighbours, plants, cars, furniture, sward, SEASON, LEAFY, WINTER } from './site.js';
+import { ground, neighbours, plants, cars, furniture, sward, HUES, SEASON, LEAFY, WINTER } from './site.js';
 import { garden } from './garden.js';
 import { skyAt, loadLight, lightFor, lightStep, sliceStep, lit, veil } from './light.js';
 import { loadFurniture, furnitureMaterial } from './rooms.js';
@@ -46,7 +46,7 @@ let reflect = 0, changed = -1e9; function setNow(o = {}) { const was = { ...now 
   mats.lamp.emissiveIntensity = (.35 + 2.65 * s.night) * 1.5 / s.exp; night.value = s.night; if (season !== was.season || !ready) dress(season); fx.set(weather, season, s); aloft.set(season, weather, s); tufts.userData.off = weather === 'snow'; homes.setNow(id, s, season, hour); shade.stamp = [season, s.up || s.moon ? hour : 'dark', s.moon].join();
   clearTimeout(reflect); if (ready && !shot) reflect = setTimeout(mirror, 700); showNow(); return now.wait = lightFor(s, season, hour); }
 // Leaves: none in winter and early spring, when the scan was flown.
-function dress(k) { cull.off(); for (const [m, summer, autumn] of SEASON) { m.visible = k === 'summer' || k === 'autumn'; if (m.visible) { (k === 'autumn' ? autumn : summer).forEach((c, i) => m.setColorAt(i, c)); m.instanceColor.needsUpdate = true; } } cull.recolour(); LEAFY.value = k === 'autumn' ? 1 : 0; WINTER.value = k === 'winter' ? 1 : 0; }
+function dress(k) { cull.off(); for (const [m, summer, autumn] of SEASON) { m.visible = k === 'summer' || k === 'autumn'; if (m.visible) { (k === 'autumn' ? autumn : summer).forEach((c, i) => m.setColorAt(i, c)); m.instanceColor.needsUpdate = true; } } for (const [m, by] of HUES) { by[k].forEach((c, i) => m.setColorAt(i, c)); m.instanceColor.needsUpdate = true; } cull.recolour(); LEAFY.value = k === 'autumn' ? 1 : 0; WINTER.value = k === 'winter' ? 1 : 0; }
 const setSeason = season => setNow({ season }), OLD = { cloudy: ['cloudy', 13], noon: ['clear', 14], evening: ['clear', 19] };
 // 'noon', 'evening', 'cloudy' or season:weather:hour
 function setTime(k) { if (OLD[k]) return setNow({ weather: OLD[k][0], hour: OLD[k][1] }); const [season, weather, hour] = k.split(':'); return setNow({ season, weather, hour: +hour }); }
