@@ -70,7 +70,11 @@ export function foliage(map, cut = .42) {
 // Grass with the sun behind it: light comes through the blades, most when you look toward the sun and it stands low. k: how much of it.
 export const THROUGH = k => `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
-      { vec3 L=directionalLights[0].direction; float b=clamp(-dot(normalize(vViewPosition),L)*.5+.5,0.,1.); reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.12,1.10,.40)*b*b*b*.55*(${k}); }
+      { vec3 L=directionalLights[0].direction; float b=clamp(-dot(normalize(vViewPosition),L)*.5+.5,0.,1.); reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.12,1.10,.40)*b*b*b*.55*(${k})
+#ifdef SNOWY
+*(1.-snowM) // not through the snow on it
+#endif
+; }
       #endif`;
 // Leaves of the trees: each spray's own little slopes play over the round light of its clump, sun comes through from behind, and far copies keep their body.
 export function crown(map, slopes, cut = .4, keep = '.16') {

@@ -13,7 +13,7 @@ export function look(season, hour, weather, white = weather === 'snow') {
   // Air takes blue out of low sunlight first.
   const sunny = [.055, .112, .225].map((k, i) => [1, .93, .83][i] * Math.exp(-k * (air - 1.2))), up = el > UP, part = { clear: 1, cloudy: .2, rain: 0, snow: .03 }[weather];
   let sun = up ? sunny.map(v => v * 3.35 * part) : [0, 0, 0], dir = [Math.max(el, 3), az]; const moon = !up && el < -5 && weather === 'clear'; if (moon) { sun = [.085, .11, .165]; dir = [42, 200]; }
-  if (white && up && !over) sun = mix(sun, [1, 1, 1].map(k => k * lum(sun)), .5); // snow in low sun would otherwise look like custard
+  if (white && up && !over) sun = mix(sun, [1, 1, 1].map(k => k * lum(sun)), .6); // snow in low sun would otherwise look like custard
   // An overcast sky is gray and even, brighter overhead; rain clouds are darker.
   const gray = lum(mix(zen, hor, .5)) * { clear: 0, cloudy: 1.32, rain: .84, snow: 1.14 }[weather], g = v => v.map(k => k * gray), cz = over ? g([.96, 1, 1.06]) : zen, ch = over ? g([.80, .83, .87]) : hor;
   const cloudSun = mix(sunny, [1, 1, 1], .25).map(v => v * sm(-6, 6, el)), cloud = zen.map((v, i) => v * .55 + hor[i] * .45 + cloudSun[i] * .62 * sm(-5, 12, el) + glow[i] * .16 * (1 - sm(4, 20, el)));
@@ -22,7 +22,7 @@ export function look(season, hour, weather, white = weather === 'snow') {
   s.sky = [0, 1, 2].map(i => over ? cz[i] * .62 + ch[i] * .38 : (cz[i] * .5 + ch[i] * .5) * .72 + cloud[i] * .28 + glow[i] * .035);
   // Lamps come on around sunset, a little earlier under dark clouds. The eye opens for the dark, but not all the way.
   s.fill = over || !up ? 1 : 1 - .42 * sm(0, 12, el); // On a clear day shade is far darker than sunlight; a camera and the eye both show it so.
-  s.night = 1 - sm(-1, over ? 9 : 5, el); const E = lum(s.sky) * 3.1 * s.fill + lum(s.sun) * .42 * Math.max(.35, Math.sin(Math.max(2, el) * Math.PI / 180)); s.exp = Math.min(2.7, 1.95 * (E / .9) ** -.62); if (over) s.exp *= { cloudy: 1.02, rain: .9, snow: 1.04 }[weather]; s.day = day; if (white && !over) s.exp *= 1 - .20 * sm(0, 10, el); // snow in the sun throws much light about, and the eye closes a little
+  s.night = 1 - sm(-1, over ? 9 : 5, el); const E = lum(s.sky) * 3.1 * s.fill + lum(s.sun) * .42 * Math.max(.35, Math.sin(Math.max(2, el) * Math.PI / 180)); s.exp = Math.min(2.7, 1.95 * (E / .9) ** -.62); if (over) s.exp *= { cloudy: 1.02, rain: .9, snow: 1.04 }[weather]; s.day = day; if (white && !over) s.exp *= 1 - .14 * sm(0, 10, el); // snow in the sun throws much light about, and the eye closes a little
   // What the eye sees of a clear sky is a deeper blue than the light it gives, most of all in summer, when there are fewer clouds too.
   const blue = over ? 0 : sm(1, 18, el) * BLUE[season]; s.zenSeen = mix(cz, [.024, .105, .54], blue); s.horSeen = mix(ch, [.17, .40, .90], blue);
   // Sunlight and skylight on the clouds. Just after sunset they still catch the last red light from below the horizon.

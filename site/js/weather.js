@@ -7,7 +7,9 @@ const X0 = -90, Z0 = -100, SX = 230, SZ = 220;
 export const WX = { wet: { value: 0 }, snow: { value: 0 }, topT: { value: null }, topO: { value: new THREE.Vector4(X0, Z0, 1 / SX, 1 / SZ) }, wxT: wind };
 export const WXHEAD = 'uniform float wet, snow, wxT; uniform sampler2D topT; uniform vec4 topO; float wh(vec2 p){ return fract(sin(dot(p,vec2(41.7,289.3)))*45758.5); } float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+1.),f.x),f.y); }\n';
 // Wet surfaces turn darker and shinier, paving gets puddles, snow lies on whatever faces up in the open.
-export const WXBODY = `float pudM=0., filmM=0.; if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, gX=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz), nX=normalize((vec4(normal,0.)*viewMatrix).xyz); vec2 tq=(pX.xz-topO.xy)*topO.zw; float inside=step(0.,min(min(tq.x,tq.y),1.-max(tq.x,tq.y)));
+export const WXBODY = `
+#define SNOWY
+float pudM=0., filmM=0., snowM=0.; if(wet+snow>0.){ vec3 pX=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz, gX=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz), nX=normalize((vec4(normal,0.)*viewMatrix).xyz); vec2 tq=(pX.xz-topO.xy)*topO.zw; float inside=step(0.,min(min(tq.x,tq.y),1.-max(tq.x,tq.y)));
   float off=(wn(pX.xz*7.)-.5)*.3, open=mix(1.,smoothstep(.5,.2,texture2D(topT,tq+off*topO.zw).r-pX.y),inside);
   #ifdef CAR
   open*=1.-vSurf.w;
@@ -40,11 +42,14 @@ export const WXBODY = `float pudM=0., filmM=0.; if(wet+snow>0.){ vec3 pX=cameraP
     #ifdef PAVE
     keep=mix(1.,smoothstep(.30,.62,wn(pX.xz*.55)*.6+wn(pX.xz*2.6)*.4+.12),TRAFFIC);
     #endif
-    float s=snow*open*keep*smoothstep(.34,.62,mix(gX.y,nX.y,.35)+(wn(pX.xz*5.+pX.y*3.)-.5)*.22); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.93+.1*wn(pX.xz*1.7)),s); roughnessFactor=mix(roughnessFactor,.85,s); metalnessFactor*=1.-s;
+    float s=snow*open*keep*smoothstep(.34,.62,mix(gX.y,nX.y,.35)+(wn(pX.xz*5.+pX.y*3.)-.5)*.22); snowM=s; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.93+.1*wn(pX.xz*1.7)),s); roughnessFactor=mix(roughnessFactor,.85,s); metalnessFactor*=1.-s;
     #ifdef CAR
     bare=1.-s;
     #endif
-    normal=normalize(mix(normal,nonPerturbedNormal,s*.7)); }
+    normal=normalize(mix(normal,nonPerturbedNormal,s*.7));
+    // Snow is never quite smooth: low sun shows its ripples, and single crystals flash close by.
+    { float d=length(vViewPosition), k=s*smoothstep(26.,8.,d)*smoothstep(.5,.9,gX.y); if(k>.01){ vec2 q=pX.xz; float a=wn(q*4.3)*.6+wn(q*13.)*.25, e=.05; vec2 g=vec2(wn((q+vec2(e,0.))*4.3)*.6+wn((q+vec2(e,0.))*13.)*.25-a,wn((q+vec2(0.,e))*4.3)*.6+wn((q+vec2(0.,e))*13.)*.25-a); normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*k*1.1);
+      vec2 c=floor(q*120.); float h=wh(c); if(d<7.&&h>.988) totalEmissiveRadiance+=giS*k*smoothstep(7.,2.,d)*smoothstep(.45,.1,length(fract(q*120.)-.5))*pow(abs(sin(h*4000.+dot(cameraPosition.xz,vec2(9.,7.)))),6.)*2.; } } }
 }
 #include <lights_physical_fragment>`;
 // Puddles mirror the sky, and the buildings: the mirrored ray is followed over the picture of heights until it runs into something. The trees are not in that picture; an uneven dark line above the horizon stands for them.
