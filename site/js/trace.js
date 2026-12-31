@@ -1,6 +1,6 @@
 // Ray tracing for the highest graphics level. The village's solid parts are sorted into a tree of boxes (bvh.js) that the shaders walk themselves; a browser gives no access to the ray tracing cores of a graphics card.
 // The village is drawn into three pictures: everything else, the sunlight as it would be without shadow, and the light from all around. Rays then find out how much of the last two really arrives:
-// one a pixel toward a random spot of the sun's disc, one for every four pixels in a random direction, and mirrored ones in windows, car paint and puddles. What they find is gathered over the last pictures and smoothed.
+// one a pixel toward a random spot of the sun's disc, three for every four pixels in random directions, and mirrored ones in windows, car paint and puddles. What they find is gathered over the last pictures and smoothed.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { sorted } from './bvh.js';
@@ -65,10 +65,12 @@ void main(){ float z=zAt(at); if(z>=1.||max(rtSun.r,rtSun.g)<.004){ gl_FragColor
   // what the last pictures found at this spot
   vec4 o=vec4(V,f,D,1.); vec4 w=oldPV*vec4(P+eye-oldEye,1.); vec2 u=w.xy/w.w*.5+.5; if(keep>.5&&all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){ vec4 h=textureLod(hT,u,0.); float was=length(P+eye-oldEye); if(h.y>=0.&&h.w>.5&&abs(h.z-was)<.012*was+.01){ float n=min(h.w+1.,28.), m=1./n; o=vec4(mix(h.x,V,m),V<.5?(h.y>0.?mix(h.y,f,.2):f):h.y,D,n); } }
   gl_FragColor=o; }`;
-const AROUND = `${HEAD}${LIGHT}${WALK} uniform sampler2D bT0, hT, hG; uniform float keep; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+const AROUND = `#define RAYS 3
+${HEAD}${LIGHT}${WALK} uniform sampler2D bT0, hT, hG; uniform float keep; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 void main(){ vec2 u0=(floor(gl_FragCoord.xy)*2.+.5+vec2(mod(turn,2.),mod(floor(turn*.5),2.)))*px; float z=zAt(u0); o0=vec4(1.,1.,1.,0.); o1=vec4(1e4,0.,0.,0.); if(z>=1.) return; vec3 P=spot(u0,z), n=facing(u0,P), p=eye+P, a=textureLod(bT0,u0,0.).rgb; float D=length(P); o1=vec4(D,n); if(max(a.r,max(a.g,a.b))<1e-5) return;
-  vec2 k=dice(gl_FragCoord.xy,3.); float r=sqrt(k.x), q=k.y*6.2831853; vec3 x=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), y=cross(n,x), d=normalize(x*cos(q)*r+y*sin(q)*r+n*sqrt(max(0.,1.-k.x))); float f, w; int t; vec3 E, b, L; vec4 v; const float FAR=9.;
-  if(walk(p+n*(.008+D*.001),d,FAR,1,f,t)) L=hitLight(t,p+d*f,d); else { baked(p+d*FAR,vec3(0.),E,w,v,b); float so=clamp((v.a+2.*dot((v.rgb-.502)/1.6,d))*1.2,0.,1.); L=mix(giS*.83,giS*so+b*(1.-so),w); }
+  float f, w; int t; vec3 E, b, L=vec3(0.); vec4 v; const float FAR=12.; vec3 x=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), y=cross(n,x);
+  for(int i=0;i<RAYS;i++){ vec2 k=fract(dice(gl_FragCoord.xy,3.)+float(i)*vec2(.3819660,.6180340)); float r=sqrt(k.x), q=k.y*6.2831853; vec3 d=normalize(x*cos(q)*r+y*sin(q)*r+n*sqrt(max(0.,1.-k.x)));
+    if(walk(p+n*(.008+D*.001),d,FAR,1,f,t)) L+=hitLight(t,p+d*f,d); else { baked(p+d*FAR,vec3(0.),E,w,v,b); float so=clamp((v.a+2.*dot((v.rgb-.502)/1.6,d))*1.2,0.,1.); L+=mix(giS*.83,giS*so+b*(1.-so),w); } } L/=float(RAYS);
   baked(p,n,E,w,v,b); vec3 m=clamp(3.14159265*L/max(E,vec3(1e-4)),0.,5.); m=mix(vec3(1.),m,w); o0=vec4(m,1.);
   vec4 s=oldPV*vec4(p-oldEye,1.); vec2 u=s.xy/s.w*.5+.5; if(keep>.5&&all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){ vec4 g=textureLod(hG,u,0.), h=textureLod(hT,u,0.); float was=length(p-oldEye); if(h.w>.5&&abs(g.x-was)<.02*was+.02&&dot(g.yzw,n)>.6){ float c=min(h.w+1.,40.); o0=vec4(mix(h.rgb,m,1./c),c); } } }`;
 // Smooths the light from all around: neighbours count when they lie in the same plane.
@@ -83,7 +85,7 @@ void main(){ vec4 c=textureLod(cT,at,0.), a=textureLod(aT,at,0.), b=textureLod(b
   // puddles mirror the solid parts of the village
   if(pud>.02&&D<70.){ vec3 p=eye+P, d=normalize(P); float near=smoothstep(22.,7.,D); vec2 sway=vec2(wn(p.xz*9.+wxT*1.3),wn(p.xz*9.+40.-wxT*1.1))-.5; vec3 m=normalize(n+vec3(sway.x,0.,sway.y)*.018*near), r=reflect(d,m), l; float f; int t; if(walk(p+n*.03,r,160.,2,f,t)) l=hitLight(t,p+r*f,r);
     else l=giS*1.1*mix(vec3(.30,.315,.28),vec3(1.1),smoothstep(-.03,.07,r.y-.12-.22*wn(vec2(atan(r.x,r.z)*7.+p.x*.05,3.))-.07*wn(vec2(atan(r.x,r.z)*38.,9.)))); // no trees among the triangles: an uneven dark line above the horizon stands for them
-    o+=l*(.02+.98*pow(1.-max(dot(-d,m),0.),5.))*exp(-hzA.x*D-hzA.z*hzA.z*D*D)*pud; }
+    o+=l*(.05+.95*pow(1.-max(dot(-d,m),0.),5.))*exp(-hzA.x*D-hzA.z*hzA.z*D*D)*pud; }
   if(show>3.5){ float f; int t; vec3 d=normalize(P); o=vec3(0.,0.,1.); if(walk(eye,d,300.,2,f,t)){ o=hitLight(t,eye+d*f,d); if(any(isnan(o))) o=vec3(1.,0.,1.); } } else if(show>.5) o=show<1.5?vec3(V*step(2e-4,a.r)):show<2.5?I*.5:n*.5+.5; gl_FragColor=vec4(o,1.); }`;
 export class Trace {
   constructor({ renderer, scene, camera, light, shade, wx, hz }) { Object.assign(this, { renderer, scene, camera, light, shade, wx, hz }); this.ready = false; this.turn = 0; this.keep = 0; this.show = 0; this.half = 2; }
@@ -96,7 +98,9 @@ export class Trace {
         if (performance.now() - spent > 30) { await new Promise(r => setTimeout(r)); spent = performance.now(); } } }
     const { nodes, order } = await sorted(V, t), put = (d, texels) => { const h = Math.ceil(texels / W), a = new Float32Array(W * h * 4); a.set(d); const x = new THREE.DataTexture(a, W, h, THREE.RGBAFormat, THREE.FloatType); x.needsUpdate = true; return x; }, T = new Float32Array(t * 12);
     for (let i = 0; i < t; i++) { const a = order[i] * 9, o = i * 12; for (let k = 0; k < 3; k++) { T[o + k] = V[a + k]; T[o + 4 + k] = V[a + 3 + k] - V[a + k]; T[o + 8 + k] = V[a + 6 + k] - V[a + k]; } T[o + 7] = K[order[i]]; T[o + 11] = F[order[i]]; }
-    RT.bN.value = put(nodes, nodes.length / 4); RT.bT.value = put(T, t * 3); this.count = t; this.make(); this.ready = true; }
+    RT.bN.value = put(nodes, nodes.length / 4); RT.bT.value = put(T, t * 3); this.count = t; this.make(); await this.warm(Object.values(this.q).map(q => q._mesh)); this.ready = true; }
+  // Has the shaders translated for the graphics card in the background, while the village is still drawn the usual way.
+  async warm(meshes, lights) { const { renderer: R } = this, s = new THREE.Scene(), old = R.getRenderTarget(); this.stand ||= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); s.add(...meshes); R.setRenderTarget(this.stand); const done = R.compileAsync(s, this.camera, lights || s); R.setRenderTarget(old); await done; s.remove(...meshes); }
   make() { const { light, wx, hz } = this, m = (frag, u, glsl3) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: '//rtNone\n' + frag, uniforms: { ...this.all, ...u }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, ...glsl3 && { glslVersion: THREE.GLSL3, vertexShader: VERT.replace('varying', 'out'), fragmentShader: '//rtNone\n' + frag.replace(/varying/g, 'in') } }), tex = () => ({ value: null });
     this.all = { ...light, ...RT, snow: wx.snow, wet: wx.wet, wxT: wx.wxT, hzA: hz.hzA, zT: tex(), invV: { value: new THREE.Matrix4() }, oldPV: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, oldEye: { value: new THREE.Vector3() }, px: { value: new THREE.Vector2() }, turn: { value: 0 }, soft: { value: .0047 }, keep: { value: 0 }, point: { value: .001 }, show: { value: 0 }, aT: tex(), bT0: tex(), cT: tex() };
     const Q = mat => new FullScreenQuad(mat); this.q = { sun: Q(m(SUN, { hT: tex() })), around: Q(m(AROUND, { hT: tex(), hG: tex() }, true)), calm: Q(m(CALM, { iT: tex(), gT: tex(), gap: { value: 1 } })), join: Q(m(JOIN, { sT: tex(), iT: tex(), gT: tex() })) }; }

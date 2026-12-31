@@ -32,7 +32,9 @@ The clouds are computed, not drawn or photographed. `tools/skynoise.py` makes a 
 
 ## Graphics
 
-On a computer the settings have Low, Medium and High (`LEVELS` in `main.js`): the size of the picture, the smoothing of edges, contact shade, the second shadow picture, and how far grass and full trees reach. Until you pick one, the page steps down by itself when it is slow, and it remembers your choice.
+On a computer the settings have Low, Medium, High and Max (`LEVELS` in `main.js`): the size of the picture, the smoothing of edges, contact shade, the second shadow picture, and how far grass and full trees reach. Until you pick one, the page steps down by itself when it is slow, and it remembers your choice.
+
+Max adds two things. `volume.js` marches the same clouds as `tools/cloud.c` in the graphics chip, a tile of the sky per picture, so that they drift and change; the sunlight dims when one passes the sun. `trace.js` traces rays through the solid parts of the village (about 1.15 million triangles, sorted by `bvh.js` when Max is first chosen): toward the sun, around each surface for bounced light, and mirrored in windows, car paint and puddles. Leaves, trunks and cars are not among the triangles; their shadows come from the shadow pictures and their mirror images from the picture of the surroundings. All of it runs in ordinary shaders, since a browser gives no access to a card's ray tracing cores.
 
 ## Snowmen
 
